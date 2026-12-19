@@ -64,25 +64,40 @@ interface RadioBrowserApi {
         @Query("limit") limit: Int = 120
     ): List<RadioBrowserStationDto>
 
+    @GET("json/stations/search")
+    suspend fun searchStationsByName(
+        @Query("name") name: String,
+        @Query("hidebroken") hideBroken: Boolean = true,
+        @Query("limit") limit: Int = 20
+    ): List<RadioBrowserStationDto>
+
     companion object {
-        fun create(): RadioBrowserApi {
+        private val MIRRORS = listOf(
+            "https://de1.api.radio-browser.info/",
+            "https://nl1.api.radio-browser.info/",
+            "https://at1.api.radio-browser.info/"
+        )
+
+        fun create(baseUrl: String = MIRRORS.first()): RadioBrowserApi {
             val client = OkHttpClient.Builder()
-                .connectTimeout(10, TimeUnit.SECONDS)
-                .readTimeout(12, TimeUnit.SECONDS)
+                .connectTimeout(8, TimeUnit.SECONDS)
+                .readTimeout(10, TimeUnit.SECONDS)
                 .addInterceptor { chain ->
                     val request = chain.request().newBuilder()
-                        .header("User-Agent", "DXCRADIO/1.1 (Android)")
+                        .header("User-Agent", "DXCRADIO/2.0 (Android)")
                         .build()
                     chain.proceed(request)
                 }
                 .build()
 
             return Retrofit.Builder()
-                .baseUrl("https://de1.api.radio-browser.info/")
+                .baseUrl(baseUrl)
                 .client(client)
                 .addConverterFactory(MoshiConverterFactory.create())
                 .build()
                 .create(RadioBrowserApi::class.java)
         }
+
+        fun mirrors(): List<String> = MIRRORS
     }
 }

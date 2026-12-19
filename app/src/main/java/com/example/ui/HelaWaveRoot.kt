@@ -49,6 +49,7 @@ import kotlin.math.roundToInt
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.HelpOutline
 import androidx.compose.material.icons.filled.Alarm
 import androidx.compose.material.icons.filled.Equalizer
 import androidx.compose.material.icons.filled.Favorite
@@ -112,6 +113,7 @@ import com.example.ui.screens.AddCustomStationDialog
 import com.example.ui.screens.AudioFxScreen
 import com.example.ui.screens.DhammaScheduleScreen
 import com.example.ui.screens.FullPlayerPane
+import com.example.ui.screens.HelpScreen
 import com.example.ui.screens.LibraryAndAlarmsScreen
 import com.example.ui.screens.SettingsScreen
 import com.example.ui.screens.StationsScreen
@@ -127,6 +129,7 @@ import kotlinx.serialization.Serializable
 @Serializable object RouteStations
 @Serializable object RouteAudioFx
 @Serializable object RouteAlarmsLibrary
+@Serializable object RouteHelp
 @Serializable object RouteSettings
 @Serializable object RouteDhammaSchedule
 
@@ -142,8 +145,9 @@ private fun tabIndexForDestination(destination: NavDestination?): Int = when {
     destination.hasRoute<RouteStations>() -> 0
     destination.hasRoute<RouteAudioFx>() -> 1
     destination.hasRoute<RouteAlarmsLibrary>() -> 2
-    destination.hasRoute<RouteSettings>() -> 3
-    destination.hasRoute<RouteDhammaSchedule>() -> 4
+    destination.hasRoute<RouteHelp>() -> 3
+    destination.hasRoute<RouteSettings>() -> 4
+    destination.hasRoute<RouteDhammaSchedule>() -> 5
     else -> 0
 }
 
@@ -194,6 +198,7 @@ fun HelaWaveRoot(
             NavTab(RouteStations, strings.navStations, Icons.Default.Radio, "nav_stations"),
             NavTab(RouteAudioFx, strings.navAudioFx, Icons.Default.Equalizer, "nav_audio_fx"),
             NavTab(RouteAlarmsLibrary, strings.navTimers, Icons.Default.Alarm, "nav_alarms_library"),
+            NavTab(RouteHelp, strings.navHelp, Icons.AutoMirrored.Filled.HelpOutline, "nav_help"),
             NavTab(RouteSettings, strings.navSettings, Icons.Default.Settings, "nav_settings")
         )
     }
@@ -627,6 +632,12 @@ private fun DxcradioNavHost(
                 bottomContentPadding = bottomContentPadding
             )
         }
+        composable<RouteHelp> {
+            HelpScreen(
+                language = uiState.preferences.appLanguage,
+                bottomContentPadding = bottomContentPadding
+            )
+        }
         composable<RouteSettings> {
             SettingsScreen(
                 uiState = uiState,
@@ -847,41 +858,40 @@ private fun LiquidGlassCapsuleNavBar(
         BoxWithConstraints(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(horizontal = 6.dp, vertical = 6.dp)
+                .padding(horizontal = 5.dp, vertical = 5.dp)
         ) {
             val slotWidth = if (tabs.isNotEmpty()) maxWidth / tabs.size else maxWidth
             val indicatorX by animateDpAsState(
                 targetValue = slotWidth * selectedIndex,
                 animationSpec = spring(
                     dampingRatio = Spring.DampingRatioLowBouncy,
-                    stiffness = Spring.StiffnessMediumLow
+                    stiffness = Spring.StiffnessMedium
                 ),
                 label = "navSlidingGlassPill"
             )
+            // Subtle water-droplet horizontal stretch while sliding between tabs
+            val targetX = slotWidth * selectedIndex
+            val travelDelta = kotlin.math.abs((targetX - indicatorX).value)
+            val liquidStretchX = 1f + (travelDelta / (slotWidth.value.coerceAtLeast(1f) * 3.5f)).coerceIn(0f, 0.20f)
+            val liquidSquashY = 1f - (liquidStretchX - 1f) * 0.28f
 
-            // Morphing sliding Liquid Glass active pill
             Box(
                 modifier = Modifier
                     .offset(x = indicatorX)
                     .width(slotWidth)
-                    .height(52.dp)
+                    .height(50.dp)
+                    .graphicsLayer {
+                        scaleX = liquidStretchX
+                        scaleY = liquidSquashY
+                    }
                     .clip(CircleShape)
-                    .background(
-                        Brush.verticalGradient(
-                            colors = listOf(
-                                Color.White.copy(alpha = 0.24f),
-                                neon.primary.copy(alpha = 0.24f),
-                                neon.secondary.copy(alpha = 0.14f)
-                            )
-                        )
-                    )
+                    .background(Color.White.copy(alpha = 0.14f))
                     .border(
-                        width = 1.1.dp,
+                        width = 0.75.dp,
                         brush = Brush.verticalGradient(
                             colors = listOf(
-                                Color.White.copy(alpha = 0.72f),
-                                neon.primary.copy(alpha = 0.68f),
-                                neon.secondary.copy(alpha = 0.35f)
+                                Color.White.copy(alpha = 0.36f),
+                                Color.White.copy(alpha = 0.08f)
                             )
                         ),
                         shape = CircleShape
@@ -897,10 +907,10 @@ private fun LiquidGlassCapsuleNavBar(
                     val selected = isSelected(tab)
                     val tabInteraction = remember { MutableInteractionSource() }
                     val iconScale by animateFloatAsState(
-                        targetValue = if (selected) 1.16f else 1f,
+                        targetValue = if (selected) 1.12f else 1f,
                         animationSpec = spring(
-                            dampingRatio = Spring.DampingRatioLowBouncy,
-                            stiffness = Spring.StiffnessMediumLow
+                            dampingRatio = Spring.DampingRatioMediumBouncy,
+                            stiffness = Spring.StiffnessMedium
                         ),
                         label = "navTabIconScale_${tab.tag}"
                     )
@@ -911,12 +921,12 @@ private fun LiquidGlassCapsuleNavBar(
                         color = Color.Transparent,
                         modifier = Modifier
                             .weight(1f)
-                            .heightIn(min = 52.dp)
+                            .heightIn(min = 50.dp)
                             .bouncePressScale(tabInteraction, 0.90f)
                             .testTag(tab.tag)
                     ) {
                         Column(
-                            modifier = Modifier.padding(vertical = 8.dp, horizontal = 4.dp),
+                            modifier = Modifier.padding(vertical = 6.dp, horizontal = 2.dp),
                             horizontalAlignment = Alignment.CenterHorizontally,
                             verticalArrangement = Arrangement.Center
                         ) {
@@ -935,8 +945,8 @@ private fun LiquidGlassCapsuleNavBar(
                             Text(
                                 text = tab.label,
                                 color = if (selected) TextPrimary else TextMuted,
-                                fontSize = 10.sp,
-                                fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
+                                fontSize = 9.5.sp,
+                                fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Medium,
                                 maxLines = 1,
                                 overflow = TextOverflow.Ellipsis
                             )

@@ -106,19 +106,13 @@ fun AudioFxScreen(
                 horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                Column(modifier = Modifier.weight(1f)) {
-                    Text(
-                        text = "Audio FX & Equalizer",
-                        style = MaterialTheme.typography.headlineMedium,
-                        color = TextPrimary,
-                        fontWeight = FontWeight.Bold
-                    )
-                    Text(
-                        text = "Tune 5-band EQ, Bass, Virtualizer & Master Gain",
-                        color = TextSecondary,
-                        fontSize = 12.sp
-                    )
-                }
+                Text(
+                    text = "Audio FX",
+                    style = MaterialTheme.typography.headlineMedium,
+                    color = TextPrimary,
+                    fontWeight = FontWeight.Bold,
+                    modifier = Modifier.weight(1f)
+                )
 
                 val resetIx = remember { MutableInteractionSource() }
                 OutlinedButton(
@@ -152,7 +146,7 @@ fun AudioFxScreen(
                         Row(verticalAlignment = Alignment.CenterVertically) {
                             Icon(Icons.Default.GraphicEq, contentDescription = null, tint = neon.primary, modifier = Modifier.size(20.dp))
                             Spacer(modifier = Modifier.width(8.dp))
-                            Text("Live Spectrum Analyzer", color = TextPrimary, fontWeight = FontWeight.SemiBold, fontSize = 14.sp)
+                            Text("Spectrum", color = TextPrimary, fontWeight = FontWeight.SemiBold, fontSize = 14.sp)
                         }
                         Switch(
                             checked = prefs.visualizerEnabled,
@@ -180,7 +174,7 @@ fun AudioFxScreen(
                         Row(verticalAlignment = Alignment.CenterVertically) {
                             Icon(Icons.AutoMirrored.Filled.VolumeUp, contentDescription = null, tint = neon.primary, modifier = Modifier.size(18.dp))
                             Spacer(modifier = Modifier.width(6.dp))
-                            Text("Player Master Volume", color = TextPrimary, fontSize = 13.sp)
+                            Text("Volume", color = TextPrimary, fontSize = 13.sp)
                         }
                         Text(
                             text = "${(prefs.playerVolume * 100).roundToInt()}%",
@@ -217,14 +211,7 @@ fun AudioFxScreen(
                         Row(verticalAlignment = Alignment.CenterVertically) {
                             Icon(Icons.Default.Equalizer, contentDescription = null, tint = neon.primary, modifier = Modifier.size(20.dp))
                             Spacer(modifier = Modifier.width(8.dp))
-                            Column {
-                                Text("5-Band Equalizer", color = TextPrimary, fontWeight = FontWeight.SemiBold, fontSize = 15.sp)
-                                Text(
-                                    text = if (prefs.eqEnabled) "Active • ${prefs.eqPreset.displayName}" else "Bypassed",
-                                    color = TextSecondary,
-                                    fontSize = 11.sp
-                                )
-                            }
+                            Text("Equalizer", color = TextPrimary, fontWeight = FontWeight.SemiBold, fontSize = 15.sp)
                         }
 
                         Switch(
@@ -322,7 +309,7 @@ fun AudioFxScreen(
         item {
             LiquidGlassSurface(modifier = Modifier.scrollItemFluidMotion(listState, 3)) {
                 Column(modifier = Modifier.padding(14.dp)) {
-                    LiquidGlassSectionHeader(title = "Bass, Surround & Loudness")
+                    LiquidGlassSectionHeader(title = "Enhancers")
                     Spacer(modifier = Modifier.height(12.dp))
 
                     Row(

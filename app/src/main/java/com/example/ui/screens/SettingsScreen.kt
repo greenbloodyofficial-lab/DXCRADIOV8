@@ -291,24 +291,15 @@ fun SettingsScreen(
     ) {
         // 0: Header
         item(key = "settings_header") {
-            Column(
+            Text(
+                text = strings.settingsTitle,
+                style = MaterialTheme.typography.headlineMedium,
+                color = TextPrimary,
+                fontWeight = FontWeight.Bold,
                 modifier = Modifier
                     .animateItem(placementSpec = itemMotionSpec)
                     .scrollItemFluidMotion(listState, 0)
-            ) {
-                Text(
-                    text = strings.settingsTitle,
-                    style = MaterialTheme.typography.headlineMedium,
-                    color = TextPrimary,
-                    fontWeight = FontWeight.Bold
-                )
-                Text(
-                    text = strings.settingsSubtitle,
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = TextSecondary,
-                    fontSize = 12.sp
-                )
-            }
+            )
         }
 
         // 1: Brand Identity Card + Official YouTube & Website Links
@@ -553,10 +544,7 @@ fun SettingsScreen(
                     modifier = Modifier.padding(14.dp),
                     verticalArrangement = Arrangement.spacedBy(10.dp)
                 ) {
-                    LiquidGlassSectionHeader(
-                        title = "Data Season, Limit & Low Data",
-                        subtitle = "Auto-stop radio at MB/GB limit & minimize mobile data"
-                    )
+                    LiquidGlassSectionHeader(title = "Data & Limits")
 
                     Row(
                         modifier = Modifier.fillMaxWidth(),
@@ -631,8 +619,8 @@ fun SettingsScreen(
                     SettingsToggleRow(
                         icon = Icons.Default.Speed,
                         iconTint = neon.primary,
-                        title = "Session Data Auto-Stop Limit",
-                        subtitle = "Turn off radio automatically when MB/GB limit finishes",
+                        title = "Data Auto-Stop",
+                        subtitle = "",
                         checked = prefs.dataLimitEnabled,
                         onCheckedChange = { enabled ->
                             val parsed = limitValueText.toIntOrNull()?.coerceAtLeast(1)
@@ -815,7 +803,7 @@ fun SettingsScreen(
                         icon = Icons.Default.DataSaverOn,
                         iconTint = SuccessGreen,
                         title = "Low Data Mode",
-                        subtitle = "Prefer AAC/lowest bitrate stream & minimal buffer to save data",
+                        subtitle = "",
                         checked = prefs.lowDataMode,
                         onCheckedChange = onSetLowDataMode,
                         tag = "settings_low_data_switch"
@@ -824,8 +812,8 @@ fun SettingsScreen(
                     SettingsToggleRow(
                         icon = Icons.Default.Wifi,
                         iconTint = neon.primary,
-                        title = "Wi-Fi Only Streaming",
-                        subtitle = "Block streaming on mobile cellular data",
+                        title = "Wi-Fi Only",
+                        subtitle = "",
                         checked = prefs.wifiOnlyStreaming,
                         onCheckedChange = onToggleWifiOnly,
                         tag = "settings_wifi_only_switch"
@@ -834,8 +822,8 @@ fun SettingsScreen(
                     SettingsToggleRow(
                         icon = Icons.Default.HeadsetOff,
                         iconTint = neon.secondary,
-                        title = "Auto-Pause on Call / Unplug",
-                        subtitle = "Pause playback if headphones unplug or a call arrives",
+                        title = "Pause on Unplug",
+                        subtitle = "",
                         checked = prefs.autoPauseOnCallAndNoisy,
                         onCheckedChange = onToggleAutoPauseNoisy,
                         tag = "settings_noisy_pause_switch"
@@ -856,10 +844,7 @@ fun SettingsScreen(
                     modifier = Modifier.padding(14.dp),
                     verticalArrangement = Arrangement.spacedBy(10.dp)
                 ) {
-                    LiquidGlassSectionHeader(
-                        title = "Background & Battery Protection",
-                        subtitle = "Prevent Android from auto-stopping radio when screen locks"
-                    )
+                    LiquidGlassSectionHeader(title = "Background & Battery")
 
                     Row(
                         modifier = Modifier.fillMaxWidth(),
@@ -867,27 +852,17 @@ fun SettingsScreen(
                     ) {
                         StatusChipBadge(
                             icon = Icons.Default.BatteryChargingFull,
-                            label = if (isBatteryUnrestricted) "Battery: Unrestricted ✓" else "Battery: Restricted",
+                            label = if (isBatteryUnrestricted) "Battery: OK ✓" else "Battery: Limited",
                             accent = if (isBatteryUnrestricted) SuccessGreen else BufferingAmber,
                             modifier = Modifier.weight(1f)
                         )
                         StatusChipBadge(
                             icon = Icons.Default.NotificationsActive,
-                            label = if (areNotificationsEnabled) "Alerts: Allowed ✓" else "Alerts: Blocked",
+                            label = if (areNotificationsEnabled) "Alerts: OK ✓" else "Alerts: Off",
                             accent = if (areNotificationsEnabled) SuccessGreen else BufferingAmber,
                             modifier = Modifier.weight(1f)
                         )
                     }
-
-                    Text(
-                        text = if (isBatteryUnrestricted) {
-                            "DXCRADIO is allowed to run freely in the background without battery kills."
-                        } else {
-                            "Allow 'Unrestricted' battery usage for DXCRADIO so background playback & sleep alarms never stop unexpectedly."
-                        },
-                        color = TextSecondary,
-                        fontSize = 11.sp
-                    )
 
                     val batteryBtnInteraction = remember { MutableInteractionSource() }
                     Button(
@@ -1062,8 +1037,8 @@ fun SettingsScreen(
                     SettingsToggleRow(
                         icon = Icons.Default.GraphicEq,
                         iconTint = neon.primary,
-                        title = "Live Spectrum Visualizer",
-                        subtitle = "Show animated neon audio bars on players",
+                        title = "Spectrum",
+                        subtitle = "",
                         checked = prefs.visualizerEnabled,
                         onCheckedChange = onToggleVisualizer,
                         tag = "settings_visualizer_switch"
@@ -1075,30 +1050,20 @@ fun SettingsScreen(
                             horizontalArrangement = Arrangement.spacedBy(8.dp)
                         ) {
                             Icon(Icons.Default.GridView, contentDescription = null, tint = neon.secondary, modifier = Modifier.size(20.dp))
-                            Column {
-                                Text(strings.layoutSectionTitle, color = TextPrimary, fontSize = 14.sp, fontWeight = FontWeight.Medium)
-                                Text(strings.layoutSectionSubtitle, color = TextSecondary, fontSize = 11.sp)
-                            }
+                            Text(strings.layoutSectionTitle, color = TextPrimary, fontSize = 14.sp, fontWeight = FontWeight.Medium)
                         }
                         StationLayoutSegmentedBar(
                             currentMode = prefs.stationLayoutMode,
                             onSelectMode = onSelectLayoutMode,
                             testTagPrefix = "settings_layout"
                         )
-                        Text(
-                            text = strings.layoutLabel(prefs.stationLayoutMode),
-                            color = neon.secondary,
-                            fontSize = 11.5.sp,
-                            fontWeight = FontWeight.SemiBold,
-                            modifier = Modifier.padding(start = 6.dp)
-                        )
                     }
 
                     SettingsToggleRow(
                         icon = Icons.Default.Sync,
                         iconTint = neon.primary,
-                        title = "Auto-Reconnect Stream",
-                        subtitle = "Automatically retry when mobile network drops",
+                        title = "Auto-Reconnect",
+                        subtitle = "",
                         checked = prefs.autoReconnect,
                         onCheckedChange = onToggleAutoReconnect,
                         tag = "settings_auto_reconnect_switch"
@@ -1107,8 +1072,8 @@ fun SettingsScreen(
                     SettingsToggleRow(
                         icon = Icons.Default.DirectionsCar,
                         iconTint = neon.secondary,
-                        title = "Car Mode Controls",
-                        subtitle = "Use oversized transport buttons in Full Player",
+                        title = "Car Mode",
+                        subtitle = "",
                         checked = prefs.carModeDefault,
                         onCheckedChange = onToggleCarMode,
                         tag = "car_mode_switch"
@@ -1125,10 +1090,7 @@ fun SettingsScreen(
                     .scrollItemFluidMotion(listState, 6)
             ) {
                 Column(modifier = Modifier.padding(14.dp)) {
-                    LiquidGlassSectionHeader(
-                        title = "Channel Directory & Shortcuts",
-                        subtitle = "Curated Sri Lankan Sinhala & Buddhist streams only"
-                    )
+                    LiquidGlassSectionHeader(title = "Channels & Tools")
                     Spacer(modifier = Modifier.height(12.dp))
                     Row(
                         modifier = Modifier.fillMaxWidth(),
@@ -1354,11 +1316,13 @@ private fun SettingsToggleRow(
                     fontSize = 14.sp,
                     fontWeight = FontWeight.Medium
                 )
-                Text(
-                    text = subtitle,
-                    color = TextSecondary,
-                    fontSize = 11.sp
-                )
+                if (subtitle.isNotBlank()) {
+                    Text(
+                        text = subtitle,
+                        color = TextSecondary,
+                        fontSize = 11.sp
+                    )
+                }
             }
         }
         Switch(

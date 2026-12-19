@@ -102,7 +102,9 @@ class RadioPlayerViewModel(application: Application) : AndroidViewModel(applicat
         repository.preferencesFlow,
         PlaybackStateBus.snapshot
     ) { stations, filter, query, prefs, playback ->
-        val filtered = stations.filter { station ->
+        val playableStations = stations.filter { it.streamUrl.isNotBlank() || it.isCustom }
+
+        val filtered = playableStations.filter { station ->
             val matchesFilter = when (filter) {
                 StationFilter.ALL -> true
                 StationFilter.BUDDHIST -> station.category == StationCategory.BUDDHIST
@@ -119,18 +121,18 @@ class RadioPlayerViewModel(application: Application) : AndroidViewModel(applicat
             matchesFilter && matchesSearch
         }
 
-        val recent = stations
+        val recent = playableStations
             .filter { it.lastPlayedAt > 0L }
             .sortedByDescending { it.lastPlayedAt }
             .take(8)
 
-        val favorites = stations
+        val favorites = playableStations
             .filter { it.isFavorite }
             .take(10)
 
         val resolvedPlayback = if (playback.activeStation == null) {
-            val fallbackStation = stations.firstOrNull { it.id == prefs.lastStationId }
-                ?: stations.firstOrNull()
+            val fallbackStation = playableStations.firstOrNull { it.id == prefs.lastStationId }
+                ?: playableStations.firstOrNull()
             playback.copy(activeStation = fallbackStation)
         } else {
             playback
@@ -299,7 +301,8 @@ class RadioPlayerViewModel(application: Application) : AndroidViewModel(applicat
     }
 
     fun playNextStation() {
-        val list = uiState.value.filteredStations.ifEmpty { uiState.value.stations }
+        val list = uiState.value.filteredStations
+            .ifEmpty { uiState.value.stations.filter { it.streamUrl.isNotBlank() } }
         if (list.isEmpty()) return
         val currentId = uiState.value.playback.activeStation?.id
         val idx = list.indexOfFirst { it.id == currentId }
@@ -308,7 +311,8 @@ class RadioPlayerViewModel(application: Application) : AndroidViewModel(applicat
     }
 
     fun playPreviousStation() {
-        val list = uiState.value.filteredStations.ifEmpty { uiState.value.stations }
+        val list = uiState.value.filteredStations
+            .ifEmpty { uiState.value.stations.filter { it.streamUrl.isNotBlank() } }
         if (list.isEmpty()) return
         val currentId = uiState.value.playback.activeStation?.id
         val idx = list.indexOfFirst { it.id == currentId }
@@ -317,7 +321,8 @@ class RadioPlayerViewModel(application: Application) : AndroidViewModel(applicat
     }
 
     fun playRandomStation() {
-        val list = uiState.value.filteredStations.ifEmpty { uiState.value.stations }
+        val list = uiState.value.filteredStations
+            .ifEmpty { uiState.value.stations.filter { it.streamUrl.isNotBlank() } }
         if (list.isEmpty()) return
         val currentId = uiState.value.playback.activeStation?.id
         val candidates = list.filter { it.id != currentId }.ifEmpty { list }

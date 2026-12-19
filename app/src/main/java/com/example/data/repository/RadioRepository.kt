@@ -86,18 +86,37 @@ class RadioRepository(
 
     suspend fun syncSinhalaBuddhistDirectory(): Result<SyncSummary> = withContext(Dispatchers.IO) {
         runCatching {
-            val mergedDtos = coroutineScope {
-                val lkDeferred = async { runCatching { api.getSriLankaStations() }.getOrDefault(emptyList()) }
-                val siLangDeferred = async { runCatching { api.getSinhalaStations() }.getOrDefault(emptyList()) }
-                val buddhistDeferred = async { runCatching { api.getBuddhistStations() }.getOrDefault(emptyList()) }
-                val pirithDeferred = async { runCatching { api.getPirithStations() }.getOrDefault(emptyList()) }
-                val siTagDeferred = async { runCatching { api.getSinhalaTagStations() }.getOrDefault(emptyList()) }
+            val missingCuratedNames = dao.getAllStationsOnce()
+                .filter { it.streamUrl.isBlank() && !it.isCustom }
+                .map { it.nameSinhala }
 
-                (lkDeferred.await() + siLangDeferred.await() + buddhistDeferred.await() +
-                    pirithDeferred.await() + siTagDeferred.await())
-                    .distinctBy { dto ->
-                        dto.stationUuid.ifBlank { normalizeStreamUrl(dto.urlResolved.ifBlank { dto.url }) }
+            val mergedDtos = coroutineScope {
+                var collected: List<RadioBrowserStationDto> = emptyList()
+                val clients = listOf(api) + RadioBrowserApi.mirrors().drop(1).map { RadioBrowserApi.create(it) }
+                for (client in clients) {
+                    val batch = coroutineScope {
+                        val lkDeferred = async { runCatching { client.getSriLankaStations() }.getOrDefault(emptyList()) }
+                        val siLangDeferred = async { runCatching { client.getSinhalaStations() }.getOrDefault(emptyList()) }
+                        val buddhistDeferred = async { runCatching { client.getBuddhistStations() }.getOrDefault(emptyList()) }
+                        val pirithDeferred = async { runCatching { client.getPirithStations() }.getOrDefault(emptyList()) }
+                        val siTagDeferred = async { runCatching { client.getSinhalaTagStations() }.getOrDefault(emptyList()) }
+                        val missingDeferred = missingCuratedNames.take(8).map { name ->
+                            async { runCatching { client.searchStationsByName(name.substringBefore(" ")) }.getOrDefault(emptyList()) }
+                        }
+
+                        (lkDeferred.await() + siLangDeferred.await() + buddhistDeferred.await() +
+                            pirithDeferred.await() + siTagDeferred.await() +
+                            missingDeferred.flatMap { it.await() })
+                            .distinctBy { dto ->
+                                dto.stationUuid.ifBlank { normalizeStreamUrl(dto.urlResolved.ifBlank { dto.url }) }
+                            }
                     }
+                    if (batch.isNotEmpty()) {
+                        collected = batch
+                        break
+                    }
+                }
+                collected
             }
 
             if (mergedDtos.isEmpty()) {

@@ -2,27 +2,28 @@ package com.example.ui.theme
 
 import androidx.compose.ui.graphics.Color
 
-// AMOLED True Black & True Translucent iOS 26 Liquid Glass Surfaces
+// True AMOLED Black + Clean Stock Apple-style Liquid Glass surfaces
 val AmoledBlack = Color(0xFF000000)
-val DeepVoid = Color(0xFF05070E)
+val DeepVoid = Color(0xFF0A0A0C)
 
-// Translucent smoked glass layers so moving neon aurora glows clearly through every card
-val GlassBaseLow = Color(0x660B1120)      // Ultra-clear dark translucent pane
-val GlassBaseMedium = Color(0x82131C32)   // Frosted elevated glass card
-val GlassBaseHigh = Color(0x9C1A2644)     // Highlighted active luminous glass
-val DockFrostTop = Color(0xA8121B30)      // Translucent frosted floating dock top
-val DockFrostBottom = Color(0xC2070B16)   // Rich frosted floating dock bottom
+// Crisp, lightweight frosted glass fills (no heavy neon tint soup)
+val GlassBaseLow = Color(0x14FFFFFF)       // Subtle resting glass surface (~8% white)
+val GlassBaseMedium = Color(0x1EFFFFFF)    // Elevated glass card (~12% white)
+val GlassBaseHigh = Color(0x28FFFFFF)      // Active / highlighted glass (~16% white)
+val DockFrostTop = Color(0xD6121216)       // Sleek floating dock glass top
+val DockFrostBottom = Color(0xEB09090B)    // Sleek floating dock glass bottom
 
-val GlassRimBright = Color(0x99F4FFFF)    // Crisp refractive top-left specular bevel
-val GlassRimSoft = Color(0x40FFFFFF)      // Clean glass edge highlight
+// Whisper-thin refractive hairline rims (iOS 26/27 stock specular edge)
+val GlassRimBright = Color(0x47FFFFFF)     // Top specular catchlight (~28% white)
+val GlassRimSoft = Color(0x1FFFFFFF)       // Subtle edge hairline (~12% white)
 
-val TextPrimary = Color(0xFFFFFFFF)
-val TextSecondary = Color(0xFFE0E5F5)
-val TextMuted = Color(0xFFA0A9C2)
+val TextPrimary = Color(0xFFF5F5F7)
+val TextSecondary = Color(0xFFB8B8BE)
+val TextMuted = Color(0xFF7D7D85)
 
-val LiveRed = Color(0xFFFF3B30)
+val LiveRed = Color(0xFFFF453A)
 val BufferingAmber = Color(0xFFFF9F0A)
-val SuccessGreen = Color(0xFF30D158)
+val SuccessGreen = Color(0xFF32D74B)
 
 data class NeonPalette(
     val primary: Color,

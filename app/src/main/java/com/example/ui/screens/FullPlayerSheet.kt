@@ -238,26 +238,24 @@ fun FullPlayerPane(
                 overflow = TextOverflow.Ellipsis
             )
 
+            if (!uiState.playback.icyMetadata.isNullOrBlank()) {
+                Spacer(modifier = Modifier.height(4.dp))
+                Text(
+                    text = uiState.playback.icyMetadata,
+                    color = neon.primary,
+                    fontSize = 13.sp,
+                    textAlign = TextAlign.Center,
+                    maxLines = 2,
+                    overflow = TextOverflow.Ellipsis
+                )
+            }
+
             Spacer(modifier = Modifier.height(4.dp))
-
-            Text(
-                text = uiState.playback.icyMetadata
-                    ?: station?.subtitleSinhala
-                    ?: "Sri Lanka Sinhala & Buddhist Live Radio",
-                color = neon.primary,
-                fontSize = 13.sp,
-                textAlign = TextAlign.Center,
-                maxLines = 2,
-                overflow = TextOverflow.Ellipsis
-            )
-
-            Spacer(modifier = Modifier.height(6.dp))
 
             Text(
                 text = listOfNotNull(
                     station?.frequency?.takeIf { it.isNotBlank() },
-                    station?.category?.displayLabel,
-                    uiState.playback.bitrateInfo
+                    uiState.playback.bitrateInfo.takeIf { it.isNotBlank() }
                 ).joinToString(" • "),
                 color = TextSecondary,
                 fontFamily = JetBrainsMonoFamily,
@@ -554,10 +552,10 @@ fun FullPlayerPane(
             if (uiState.playback.isRecording) {
                 Spacer(modifier = Modifier.height(10.dp))
                 Text(
-                    text = "● REC to Downloads/Radio: ${formatSeconds(uiState.playback.recordingSeconds)}",
+                    text = "● REC ${formatSeconds(uiState.playback.recordingSeconds)}",
                     color = LiveRed,
                     fontFamily = JetBrainsMonoFamily,
-                    fontWeight = FontWeight.Bold,
+                    fontWeight = FontWeight.SemiBold,
                     fontSize = 12.sp
                 )
             }
@@ -565,7 +563,7 @@ fun FullPlayerPane(
             uiState.playback.sleepTimerRemainingSec?.let { rem ->
                 Spacer(modifier = Modifier.height(6.dp))
                 Text(
-                    text = "Sleep Timer: ${formatSeconds(rem)} remaining",
+                    text = "Sleep ${formatSeconds(rem)}",
                     color = neon.primary,
                     fontFamily = JetBrainsMonoFamily,
                     fontSize = 12.sp

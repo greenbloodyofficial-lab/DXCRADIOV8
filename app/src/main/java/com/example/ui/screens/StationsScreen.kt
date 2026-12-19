@@ -327,11 +327,11 @@ fun StationsScreen(
                                     fontWeight = FontWeight.Bold
                                 )
                                 Text(
-                                    text = "${strings.subtitleHeader} • ${uiState.filteredStations.size} ${strings.channelsCountSuffix}",
-                                    color = TextSecondary,
-                                    fontSize = 11.sp,
-                                    maxLines = 1,
-                                    overflow = TextOverflow.Ellipsis
+                                    text = "${uiState.filteredStations.size} ${strings.subtitleHeader}",
+                                    color = TextMuted,
+                                    fontFamily = JetBrainsMonoFamily,
+                                    fontSize = 10.sp,
+                                    maxLines = 1
                                 )
                             }
                         }
@@ -529,10 +529,10 @@ fun StationsScreen(
                                             )
                                             Spacer(modifier = Modifier.width(6.dp))
                                             Text(
-                                                text = "${activeStation.frequency} • ${activeStation.bitrateKbps}k ${activeStation.codec}",
-                                                color = neon.primary,
+                                                text = activeStation.frequency,
+                                                color = TextSecondary,
                                                 fontFamily = JetBrainsMonoFamily,
-                                                fontSize = 9.5.sp,
+                                                fontSize = 10.sp,
                                                 maxLines = 1,
                                                 overflow = TextOverflow.Ellipsis,
                                                 modifier = Modifier.weight(1f, fill = false)
@@ -543,17 +543,19 @@ fun StationsScreen(
                                             text = activeStation.nameSinhala,
                                             color = TextPrimary,
                                             fontSize = 16.sp,
-                                            fontWeight = FontWeight.Bold,
+                                            fontWeight = FontWeight.SemiBold,
                                             maxLines = 1,
                                             overflow = TextOverflow.Ellipsis
                                         )
-                                        Text(
-                                            text = uiState.playback.icyMetadata ?: activeStation.subtitleSinhala,
-                                            color = TextSecondary,
-                                            fontSize = 11.sp,
-                                            maxLines = 1,
-                                            overflow = TextOverflow.Ellipsis
-                                        )
+                                        if (!uiState.playback.icyMetadata.isNullOrBlank()) {
+                                            Text(
+                                                text = uiState.playback.icyMetadata,
+                                                color = neon.primary,
+                                                fontSize = 11.sp,
+                                                maxLines = 1,
+                                                overflow = TextOverflow.Ellipsis
+                                            )
+                                        }
                                     }
 
                                     val heroRecIx = remember { MutableInteractionSource() }
@@ -797,10 +799,12 @@ fun StationsScreen(
                                     .padding(24.dp),
                                 horizontalAlignment = Alignment.CenterHorizontally
                             ) {
-                                Icon(Icons.Default.Radio, contentDescription = null, tint = neon.primary, modifier = Modifier.size(40.dp))
+                                Icon(Icons.Default.Radio, contentDescription = null, tint = neon.primary, modifier = Modifier.size(36.dp))
                                 Spacer(modifier = Modifier.height(8.dp))
-                                Text(strings.emptyTitle, color = TextPrimary, fontSize = 15.sp, fontWeight = FontWeight.Bold)
-                                Text(strings.emptySubtitle, color = TextSecondary, fontSize = 12.sp)
+                                Text(strings.emptyTitle, color = TextPrimary, fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
+                                if (strings.emptySubtitle.isNotBlank()) {
+                                    Text(strings.emptySubtitle, color = TextSecondary, fontSize = 12.sp)
+                                }
                             }
                         }
                     }

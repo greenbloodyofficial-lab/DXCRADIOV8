@@ -137,32 +137,31 @@ fun StationLayoutSegmentedBar(
                 targetValue = slotWidth * selectedIndex,
                 animationSpec = spring(
                     dampingRatio = Spring.DampingRatioLowBouncy,
-                    stiffness = Spring.StiffnessMediumLow
+                    stiffness = Spring.StiffnessMedium
                 ),
                 label = "layoutModeSlidingPill"
             )
+            val targetOffset = slotWidth * selectedIndex
+            val delta = kotlin.math.abs((targetOffset - indicatorOffsetX).value)
+            val stretchX = 1f + (delta / (slotWidth.value.coerceAtLeast(1f) * 3.5f)).coerceIn(0f, 0.18f)
 
             Box(
                 modifier = Modifier
                     .offset(x = indicatorOffsetX)
                     .width(slotWidth)
                     .height(48.dp)
+                    .graphicsLayer {
+                        scaleX = stretchX
+                        scaleY = 1f - (stretchX - 1f) * 0.22f
+                    }
                     .clip(CircleShape)
-                    .background(
-                        Brush.verticalGradient(
-                            colors = listOf(
-                                Color.White.copy(alpha = 0.25f),
-                                neon.primary.copy(alpha = 0.28f),
-                                neon.secondary.copy(alpha = 0.16f)
-                            )
-                        )
-                    )
+                    .background(Color.White.copy(alpha = 0.14f))
                     .border(
-                        width = 1.1.dp,
+                        width = 0.75.dp,
                         brush = Brush.verticalGradient(
                             colors = listOf(
-                                Color.White.copy(alpha = 0.72f),
-                                neon.primary.copy(alpha = 0.75f)
+                                Color.White.copy(alpha = 0.36f),
+                                Color.White.copy(alpha = 0.08f)
                             )
                         ),
                         shape = CircleShape
@@ -729,24 +728,16 @@ fun Detailed2StationCard(
                     text = station.nameSinhala,
                     color = TextPrimary,
                     fontSize = 14.sp,
-                    fontWeight = FontWeight.Bold,
+                    fontWeight = FontWeight.SemiBold,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis
                 )
                 Spacer(modifier = Modifier.height(2.dp))
                 Text(
-                    text = (programText?.takeIf { it.isNotBlank() } ?: station.subtitleSinhala),
+                    text = if (isCurrent && !programText.isNullOrBlank()) programText else station.frequency,
                     color = if (isCurrent && !programText.isNullOrBlank()) neon.primary else TextSecondary,
-                    fontSize = 11.sp,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis
-                )
-                Spacer(modifier = Modifier.height(2.dp))
-                Text(
-                    text = station.frequency,
-                    color = categoryColor,
                     fontFamily = JetBrainsMonoFamily,
-                    fontSize = 9.5.sp,
+                    fontSize = 10.sp,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis
                 )
@@ -834,28 +825,23 @@ fun List1StationRow(
                     text = station.nameSinhala,
                     color = TextPrimary,
                     fontSize = 14.5.sp,
-                    fontWeight = FontWeight.Bold,
+                    fontWeight = FontWeight.SemiBold,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis
                 )
-                Text(
-                    text = programText?.takeIf { it.isNotBlank() } ?: station.subtitleSinhala,
-                    color = if (isCurrent && !programText.isNullOrBlank()) neon.primary else TextSecondary,
-                    fontSize = 11.sp,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis
-                )
-                Spacer(modifier = Modifier.height(4.dp))
+                Spacer(modifier = Modifier.height(3.dp))
                 Row(
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(6.dp)
                 ) {
                     Text(
-                        text = station.frequency,
-                        color = catColor,
+                        text = if (isCurrent && !programText.isNullOrBlank()) programText else station.frequency,
+                        color = if (isCurrent && !programText.isNullOrBlank()) neon.primary else TextSecondary,
                         fontFamily = JetBrainsMonoFamily,
-                        fontSize = 9.5.sp,
-                        maxLines = 1
+                        fontSize = 10.sp,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier.weight(1f, fill = false)
                     )
                     StreamStatusMiniPill(
                         station = station,
@@ -1006,11 +992,13 @@ fun LayoutModePickerDialog(
                     fontSize = 17.sp,
                     fontWeight = FontWeight.Bold
                 )
-                Text(
-                    text = strings.layoutPickerSubtitle,
-                    color = TextSecondary,
-                    fontSize = 11.5.sp
-                )
+                if (strings.layoutPickerSubtitle.isNotBlank()) {
+                    Text(
+                        text = strings.layoutPickerSubtitle,
+                        color = TextSecondary,
+                        fontSize = 11.5.sp
+                    )
+                }
 
                 Spacer(modifier = Modifier.height(2.dp))
 

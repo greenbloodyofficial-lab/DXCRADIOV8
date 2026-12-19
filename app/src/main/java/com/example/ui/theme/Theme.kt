@@ -28,35 +28,35 @@ fun HelaWaveTheme(
 ) {
     val primary by animateColorAsState(
         targetValue = Color(preset.primaryHex),
-        animationSpec = tween(450),
-        label = "neonPrimary"
+        animationSpec = tween(260),
+        label = "accentPrimary"
     )
     val secondary by animateColorAsState(
         targetValue = Color(preset.secondaryHex),
-        animationSpec = tween(450),
-        label = "neonSecondary"
+        animationSpec = tween(260),
+        label = "accentSecondary"
     )
     val surfaceTint by animateColorAsState(
         targetValue = Color(preset.surfaceTintHex),
-        animationSpec = tween(450),
-        label = "neonSurfaceTint"
+        animationSpec = tween(260),
+        label = "accentSurfaceTint"
     )
 
     val colorScheme = darkColorScheme(
         primary = primary,
         onPrimary = AmoledBlack,
-        primaryContainer = primary.copy(alpha = 0.18f),
+        primaryContainer = GlassBaseHigh,
         onPrimaryContainer = TextPrimary,
         secondary = secondary,
         onSecondary = AmoledBlack,
-        secondaryContainer = secondary.copy(alpha = 0.18f),
+        secondaryContainer = GlassBaseMedium,
         onSecondaryContainer = TextPrimary,
         tertiary = LiveRed,
         background = AmoledBlack,
         onBackground = TextPrimary,
         surface = DeepVoid,
         onSurface = TextPrimary,
-        surfaceVariant = Color(0xFF121622),
+        surfaceVariant = Color(0xFF141418),
         onSurfaceVariant = TextSecondary,
         outline = GlassRimBright,
         outlineVariant = GlassRimSoft,

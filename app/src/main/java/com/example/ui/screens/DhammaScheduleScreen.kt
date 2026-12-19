@@ -100,19 +100,13 @@ fun DhammaScheduleScreen(
                     }
                     Spacer(modifier = Modifier.width(6.dp))
                 }
-                Column(modifier = Modifier.weight(1f)) {
-                    Text(
-                        text = "Poya & Dhamma Schedule",
-                        style = MaterialTheme.typography.headlineMedium,
-                        color = TextPrimary,
-                        fontWeight = FontWeight.Bold
-                    )
-                    Text(
-                        text = "Sri Lanka Poya Calendar & Daily Pirith / Bana Reminders",
-                        color = TextSecondary,
-                        fontSize = 12.sp
-                    )
-                }
+                Text(
+                    text = "Poya & Dhamma",
+                    style = MaterialTheme.typography.headlineMedium,
+                    color = TextPrimary,
+                    fontWeight = FontWeight.Bold,
+                    modifier = Modifier.weight(1f)
+                )
             }
         }
 
@@ -175,10 +169,7 @@ fun DhammaScheduleScreen(
 
         // Daily Dhamma & Pirith Programs
         item {
-            LiquidGlassSectionHeader(
-                title = "Daily Pirith & Dhamma Programs",
-                subtitle = "1-tap Play Live, Set Wake/Reminder Alarm, or Auto-Record"
-            )
+            LiquidGlassSectionHeader(title = "Daily Programs")
         }
 
         items(DhammaScheduleData.dailyDhammaPrograms, key = { it.id }) { slot ->
@@ -271,10 +262,7 @@ fun DhammaScheduleScreen(
 
         // Full Poya Calendar List
         item {
-            LiquidGlassSectionHeader(
-                title = "Sri Lanka Full Moon Poya Calendar",
-                subtitle = "2026 – 2027 Poya Observance Days"
-            )
+            LiquidGlassSectionHeader(title = "Poya Calendar")
         }
 
         items(DhammaScheduleData.poyaDays, key = { it.dateIso }) { poya ->
