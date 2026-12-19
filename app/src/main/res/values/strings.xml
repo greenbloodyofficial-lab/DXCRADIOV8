@@ -1,0 +1,10 @@
+<resources>
+    <string name="app_name">DXCRADIO</string>
+    <string name="widget_description">DXCRADIO Live Sinhala &amp; Buddhist Radio Controller</string>
+    <string name="notification_channel_playback">DXCRADIO Live Playback</string>
+    <string name="notification_channel_playback_desc">Lock screen and notification media controls for live radio</string>
+    <string name="notification_channel_alarm">DXCRADIO Wake-Up Alarm</string>
+    <string name="notification_channel_alarm_desc">Scheduled Sri Lankan Sinhala &amp; Buddhist radio alarms</string>
+    <string name="notification_channel_recording">DXCRADIO Live Recording</string>
+    <string name="notification_channel_recording_desc">Status for live stream recordings saved to Downloads/Radio</string>
+</resources>
