@@ -1,7 +1,6 @@
 package com.example.ui.components
 
 import androidx.compose.animation.core.Spring
-import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.spring
 import androidx.compose.foundation.BorderStroke
@@ -20,7 +19,6 @@ import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -73,6 +71,7 @@ import com.example.data.model.StationLayoutMode
 import com.example.ui.theme.BufferingAmber
 import com.example.ui.theme.JetBrainsMonoFamily
 import com.example.ui.theme.LiveRed
+import com.example.ui.theme.LocalAnimationPolicy
 import com.example.ui.theme.LocalAppStrings
 import com.example.ui.theme.LocalGlassColors
 import com.example.ui.theme.LocalNeonPalette
@@ -130,44 +129,60 @@ fun StationLayoutSegmentedBar(
                 .padding(4.dp)
         ) {
             val slotWidth = maxWidth / modes.size
-            val indicatorOffsetX by animateDpAsState(
-                targetValue = slotWidth * selectedIndex,
-                animationSpec = spring(
-                    dampingRatio = Spring.DampingRatioLowBouncy,
-                    stiffness = Spring.StiffnessMedium
-                ),
-                label = "layoutModeSlidingPill"
-            )
-            val targetOffset = slotWidth * selectedIndex
-            val delta = kotlin.math.abs((targetOffset - indicatorOffsetX).value)
-            val stretchX = 1f + (delta / (slotWidth.value.coerceAtLeast(1f) * 3.5f)).coerceIn(0f, 0.18f)
+            val policy = LocalAnimationPolicy.current
+            val posState = if (policy.useAnimatedTransitions) {
+                animateFloatAsState(
+                    targetValue = selectedIndex.toFloat(),
+                    animationSpec = if (policy.useSpringPhysics) {
+                        spring(
+                            dampingRatio = 0.78f,
+                            stiffness = Spring.StiffnessMedium
+                        )
+                    } else {
+                        androidx.compose.animation.core.tween(durationMillis = 110)
+                    },
+                    label = "layoutModeSlidingPill"
+                )
+            } else null
+            val pillFill = remember(glass, neon.primary) {
+                when {
+                    glass.isAmoled -> Color.Transparent
+                    glass.isLight -> neon.primary.copy(alpha = 0.14f)
+                    else -> Color.White.copy(alpha = 0.14f)
+                }
+            }
+            val pillBorder = remember(glass, neon.primary) {
+                Brush.verticalGradient(
+                    colors = when {
+                        glass.isAmoled -> listOf(Color.White.copy(alpha = 0.90f), Color.White.copy(alpha = 0.45f))
+                        glass.isLight -> listOf(neon.primary.copy(alpha = 0.50f), neon.primary.copy(alpha = 0.20f))
+                        else -> listOf(Color.White.copy(alpha = 0.36f), Color.White.copy(alpha = 0.08f))
+                    }
+                )
+            }
+            val pillBorderWidth = if (glass.isAmoled) 1.0.dp else 0.75.dp
 
             Box(
                 modifier = Modifier
-                    .offset(x = indicatorOffsetX)
                     .width(slotWidth)
                     .height(48.dp)
                     .graphicsLayer {
-                        scaleX = stretchX
-                        scaleY = 1f - (stretchX - 1f) * 0.22f
+                        val pos = posState?.value ?: selectedIndex.toFloat()
+                        val delta = kotlin.math.abs(selectedIndex.toFloat() - pos).coerceIn(0f, 1f)
+                        translationX = pos * size.width
+                        if (policy.pillStretchEnabled) {
+                            scaleX = 1f + delta * 0.20f
+                            scaleY = 1f - delta * 0.06f
+                        } else {
+                            scaleX = 1f
+                            scaleY = 1f
+                        }
                     }
                     .clip(CircleShape)
-                    .background(
-                        if (glass.isAmoled) Color.Transparent
-                        else if (glass.isLight) neon.primary.copy(alpha = 0.14f)
-                        else Color.White.copy(alpha = 0.14f)
-                    )
+                    .background(pillFill)
                     .border(
-                        width = if (glass.isAmoled) 1.0.dp else 0.75.dp,
-                        brush = Brush.verticalGradient(
-                            colors = if (glass.isAmoled) {
-                                listOf(Color.White.copy(alpha = 0.90f), Color.White.copy(alpha = 0.45f))
-                            } else if (glass.isLight) {
-                                listOf(neon.primary.copy(alpha = 0.50f), neon.primary.copy(alpha = 0.20f))
-                            } else {
-                                listOf(Color.White.copy(alpha = 0.36f), Color.White.copy(alpha = 0.08f))
-                            }
-                        ),
+                        width = pillBorderWidth,
+                        brush = pillBorder,
                         shape = CircleShape
                     )
             )
@@ -179,14 +194,16 @@ fun StationLayoutSegmentedBar(
                 modes.forEach { mode ->
                     val selected = mode == currentMode
                     val interaction = remember { MutableInteractionSource() }
-                    val scale by animateFloatAsState(
-                        targetValue = if (selected) 1.08f else 1f,
-                        animationSpec = spring(
-                            dampingRatio = Spring.DampingRatioLowBouncy,
-                            stiffness = Spring.StiffnessMediumLow
-                        ),
-                        label = "segScale_${mode.name}"
-                    )
+                    val scaleState = if (policy.useSpringPhysics) {
+                        animateFloatAsState(
+                            targetValue = if (selected) 1.08f else 1f,
+                            animationSpec = spring(
+                                dampingRatio = Spring.DampingRatioNoBouncy,
+                                stiffness = Spring.StiffnessMedium
+                            ),
+                            label = "segScale_${mode.name}"
+                        )
+                    } else null
                     Surface(
                         onClick = { onSelectMode(mode) },
                         interactionSource = interaction,
@@ -204,8 +221,9 @@ fun StationLayoutSegmentedBar(
                             modifier = Modifier
                                 .fillMaxSize()
                                 .graphicsLayer {
-                                    scaleX = scale
-                                    scaleY = scale
+                                    val s = scaleState?.value ?: 1f
+                                    scaleX = s
+                                    scaleY = s
                                 }
                         ) {
                             Icon(

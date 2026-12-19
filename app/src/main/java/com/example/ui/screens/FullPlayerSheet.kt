@@ -82,20 +82,21 @@ import com.example.ui.RadioMainUiState
 import com.example.ui.components.AmoledLiquidBackground
 import com.example.ui.components.LiquidGlassSurface
 import com.example.ui.components.LiveBadgePill
-import com.example.ui.components.NeonAudioVisualizer
-import com.example.ui.components.PulsingHaloRing
+import com.example.ui.components.LiveNeonAudioVisualizer
+import com.example.ui.components.LivePulsingHaloRing
 import com.example.ui.components.StationArtwork
 import com.example.ui.components.bouncePressScale
 import com.example.ui.theme.JetBrainsMonoFamily
 import com.example.ui.theme.LiveRed
 import com.example.ui.theme.LocalGlassColors
 import com.example.ui.theme.LocalNeonPalette
+import kotlinx.coroutines.flow.StateFlow
 import kotlin.math.roundToInt
 
 @Composable
 fun FullPlayerPane(
     uiState: RadioMainUiState,
-    spectrumBars: List<Float>,
+    spectrumBarsFlow: StateFlow<List<Float>>,
     showCloseButton: Boolean,
     onClose: () -> Unit,
     onPlayPause: () -> Unit,
@@ -120,7 +121,6 @@ fun FullPlayerPane(
     val isPlaying = uiState.playback.status == PlaybackStatus.PLAYING
     val isBuffering = uiState.playback.status == PlaybackStatus.BUFFERING
     val isCarMode = uiState.preferences.carModeDefault
-    val energy = spectrumBars.take(8).ifEmpty { listOf(0.1f) }.average().toFloat().coerceIn(0.08f, 1.0f)
 
     var showSleepPicker by remember { mutableStateOf(false) }
 
@@ -210,8 +210,8 @@ fun FullPlayerPane(
                 modifier = Modifier.size(if (isCarMode) 160.dp else 210.dp),
                 contentAlignment = Alignment.Center
             ) {
-                PulsingHaloRing(
-                    audioEnergy = energy,
+                LivePulsingHaloRing(
+                    barsFlow = spectrumBarsFlow,
                     isPlaying = isPlaying,
                     modifier = Modifier.fillMaxSize()
                 )
@@ -289,8 +289,8 @@ fun FullPlayerPane(
                     shape = RoundedCornerShape(18.dp),
                     modifier = Modifier.fillMaxWidth()
                 ) {
-                    NeonAudioVisualizer(
-                        bars = spectrumBars,
+                    LiveNeonAudioVisualizer(
+                        barsFlow = spectrumBarsFlow,
                         isPlaying = isPlaying,
                         modifier = Modifier
                             .fillMaxWidth()

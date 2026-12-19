@@ -5,6 +5,7 @@ import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -19,7 +20,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
@@ -88,6 +89,7 @@ import com.example.player.NetworkUsageHelper
 import com.example.ui.RadioMainUiState
 import com.example.ui.components.LiquidGlassSectionHeader
 import com.example.ui.components.LiquidGlassSurface
+import com.example.ui.components.bouncePressScale
 import com.example.ui.components.scrollItemFluidMotion
 import com.example.ui.theme.JetBrainsMonoFamily
 import com.example.ui.theme.LiveRed
@@ -447,8 +449,10 @@ fun LibraryAndAlarmsScreen(
                         horizontalArrangement = Arrangement.spacedBy(8.dp)
                     ) {
                         if (!isRec) {
+                            val recIx = remember { MutableInteractionSource() }
                             Button(
                                 onClick = onToggleRecording,
+                                interactionSource = recIx,
                                 shape = CircleShape,
                                 colors = ButtonDefaults.buttonColors(
                                     containerColor = if (glass.isAmoled) Color.White else LiveRed,
@@ -457,19 +461,23 @@ fun LibraryAndAlarmsScreen(
                                 modifier = Modifier
                                     .weight(1.3f)
                                     .defaultMinSize(minHeight = 48.dp)
+                                    .bouncePressScale(recIx, 0.93f)
                                     .testTag("library_record_toggle")
                             ) {
                                 Icon(Icons.Default.RadioButtonChecked, contentDescription = null, modifier = Modifier.size(17.dp))
                                 Spacer(modifier = Modifier.width(6.dp))
                                 Text("Record", fontWeight = FontWeight.Bold, fontSize = 13.sp)
                             }
+                            val schedIx = remember { MutableInteractionSource() }
                             OutlinedButton(
                                 onClick = { showAddAutoRecordDialog = true },
+                                interactionSource = schedIx,
                                 shape = CircleShape,
                                 border = BorderStroke(1.dp, glass.rimBright),
                                 modifier = Modifier
                                     .weight(1f)
                                     .defaultMinSize(minHeight = 48.dp)
+                                    .bouncePressScale(schedIx, 0.93f)
                                     .testTag("add_scheduled_record_button")
                             ) {
                                 Icon(Icons.Default.Schedule, contentDescription = null, tint = neon.primary, modifier = Modifier.size(16.dp))
@@ -478,13 +486,16 @@ fun LibraryAndAlarmsScreen(
                             }
                         } else {
                             // Dedicated Pause / Unpause (Resume) button!
+                            val pauseResIx = remember { MutableInteractionSource() }
                             OutlinedButton(
                                 onClick = { if (isPaused) onResumeRecording() else onPauseRecording() },
+                                interactionSource = pauseResIx,
                                 shape = CircleShape,
                                 border = BorderStroke(1.1.dp, if (glass.isAmoled) Color.White else neon.primary),
                                 modifier = Modifier
                                     .weight(1f)
                                     .defaultMinSize(minHeight = 48.dp)
+                                    .bouncePressScale(pauseResIx, 0.93f)
                                     .testTag("recording_pause_resume_btn")
                             ) {
                                 Icon(
@@ -503,8 +514,10 @@ fun LibraryAndAlarmsScreen(
                             }
 
                             // Dedicated Stop & Save button!
+                            val stopIx = remember { MutableInteractionSource() }
                             Button(
                                 onClick = onStopRecording,
+                                interactionSource = stopIx,
                                 shape = CircleShape,
                                 colors = ButtonDefaults.buttonColors(
                                     containerColor = if (glass.isAmoled) Color.White else LiveRed,
@@ -513,6 +526,7 @@ fun LibraryAndAlarmsScreen(
                                 modifier = Modifier
                                     .weight(1f)
                                     .defaultMinSize(minHeight = 48.dp)
+                                    .bouncePressScale(stopIx, 0.93f)
                                     .testTag("recording_stop_btn")
                             ) {
                                 Icon(Icons.Default.Stop, contentDescription = "Stop Recording", modifier = Modifier.size(18.dp))
@@ -526,12 +540,25 @@ fun LibraryAndAlarmsScreen(
         }
 
         // Scheduled Auto-Recordings (compact chips/cards)
-        if (uiState.scheduledRecordings.isNotEmpty()) {
+        val schedHeaderIdx = 3
+        val hasSched = uiState.scheduledRecordings.isNotEmpty()
+        val alarmsHeaderIdx = schedHeaderIdx + (if (hasSched) 1 + uiState.scheduledRecordings.size else 0)
+        val clipPlayerIdx = alarmsHeaderIdx + 1 + (if (uiState.alarms.isEmpty()) 1 else uiState.alarms.size)
+        val recHeaderIdx = clipPlayerIdx + 1
+
+        if (hasSched) {
             item(key = "scheduled_rec_header") {
-                LiquidGlassSectionHeader(title = "Auto-Record Schedules (${uiState.scheduledRecordings.size})")
+                LiquidGlassSectionHeader(
+                    title = "Auto-Record Schedules (${uiState.scheduledRecordings.size})",
+                    modifier = Modifier.scrollItemFluidMotion(listState, schedHeaderIdx)
+                )
             }
-            items(uiState.scheduledRecordings, key = { "sched_${it.id}" }) { sched ->
-                LiquidGlassSurface(isHighlighted = sched.isEnabled, shape = RoundedCornerShape(18.dp)) {
+            itemsIndexed(uiState.scheduledRecordings, key = { _, it -> "sched_${it.id}" }) { idx, sched ->
+                LiquidGlassSurface(
+                    isHighlighted = sched.isEnabled,
+                    shape = RoundedCornerShape(18.dp),
+                    modifier = Modifier.scrollItemFluidMotion(listState, schedHeaderIdx + 1 + idx)
+                ) {
                     Row(
                         modifier = Modifier
                             .fillMaxWidth()
@@ -585,9 +612,12 @@ fun LibraryAndAlarmsScreen(
         item(key = "alarms_header") {
             LiquidGlassSectionHeader(
                 title = "Wake-Up Alarms (${uiState.alarms.size})",
+                modifier = Modifier.scrollItemFluidMotion(listState, alarmsHeaderIdx),
                 trailing = {
+                    val addAlarmIx = remember { MutableInteractionSource() }
                     Button(
                         onClick = { showAddAlarmDialog = true },
+                        interactionSource = addAlarmIx,
                         colors = ButtonDefaults.buttonColors(
                             containerColor = if (glass.isAmoled) Color.White else neon.primary,
                             contentColor = glass.onAccent
@@ -595,6 +625,7 @@ fun LibraryAndAlarmsScreen(
                         shape = CircleShape,
                         modifier = Modifier
                             .defaultMinSize(minHeight = 48.dp)
+                            .bouncePressScale(addAlarmIx, 0.92f)
                             .testTag("add_alarm_button")
                     ) {
                         Icon(Icons.Default.AddAlarm, contentDescription = null, modifier = Modifier.size(16.dp))
@@ -607,7 +638,10 @@ fun LibraryAndAlarmsScreen(
 
         if (uiState.alarms.isEmpty()) {
             item(key = "alarms_empty") {
-                LiquidGlassSurface(shape = RoundedCornerShape(18.dp)) {
+                LiquidGlassSurface(
+                    shape = RoundedCornerShape(18.dp),
+                    modifier = Modifier.scrollItemFluidMotion(listState, alarmsHeaderIdx + 1)
+                ) {
                     Row(
                         modifier = Modifier
                             .fillMaxWidth()
@@ -625,10 +659,11 @@ fun LibraryAndAlarmsScreen(
                 }
             }
         } else {
-            items(uiState.alarms, key = { "alarm_${it.id}" }) { alarm ->
+            itemsIndexed(uiState.alarms, key = { _, it -> "alarm_${it.id}" }) { idx, alarm ->
                 LiquidGlassSurface(
                     isHighlighted = alarm.isEnabled,
-                    shape = RoundedCornerShape(22.dp)
+                    shape = RoundedCornerShape(22.dp),
+                    modifier = Modifier.scrollItemFluidMotion(listState, alarmsHeaderIdx + 1 + idx)
                 ) {
                     Column(
                         modifier = Modifier
@@ -710,7 +745,11 @@ fun LibraryAndAlarmsScreen(
         item(key = "clip_player_card") {
             val clipState = uiState.clipPlayback
             AnimatedVisibility(visible = clipState.activeClipId != null) {
-                LiquidGlassSurface(isHighlighted = true, shape = RoundedCornerShape(22.dp)) {
+                LiquidGlassSurface(
+                    isHighlighted = true,
+                    shape = RoundedCornerShape(22.dp),
+                    modifier = Modifier.scrollItemFluidMotion(listState, clipPlayerIdx)
+                ) {
                     Column(modifier = Modifier.padding(14.dp)) {
                         Row(
                             modifier = Modifier.fillMaxWidth(),
@@ -802,12 +841,18 @@ fun LibraryAndAlarmsScreen(
 
         // Saved Recordings List
         item(key = "recordings_header") {
-            LiquidGlassSectionHeader(title = "Saved Recordings (${uiState.recordings.size})")
+            LiquidGlassSectionHeader(
+                title = "Saved Recordings (${uiState.recordings.size})",
+                modifier = Modifier.scrollItemFluidMotion(listState, recHeaderIdx)
+            )
         }
 
         if (uiState.recordings.isEmpty()) {
             item(key = "recordings_empty") {
-                LiquidGlassSurface(shape = RoundedCornerShape(18.dp)) {
+                LiquidGlassSurface(
+                    shape = RoundedCornerShape(18.dp),
+                    modifier = Modifier.scrollItemFluidMotion(listState, recHeaderIdx + 1)
+                ) {
                     Row(
                         modifier = Modifier
                             .fillMaxWidth()
@@ -825,11 +870,12 @@ fun LibraryAndAlarmsScreen(
                 }
             }
         } else {
-            items(uiState.recordings, key = { "clip_${it.id}" }) { clip ->
+            itemsIndexed(uiState.recordings, key = { _, it -> "clip_${it.id}" }) { idx, clip ->
                 val isPlayingThisClip = uiState.clipPlayback.activeClipId == clip.id && uiState.clipPlayback.isPlaying
                 LiquidGlassSurface(
                     isHighlighted = uiState.clipPlayback.activeClipId == clip.id,
-                    shape = RoundedCornerShape(18.dp)
+                    shape = RoundedCornerShape(18.dp),
+                    modifier = Modifier.scrollItemFluidMotion(listState, recHeaderIdx + 1 + idx)
                 ) {
                     Row(
                         modifier = Modifier

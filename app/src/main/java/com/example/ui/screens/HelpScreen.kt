@@ -8,6 +8,7 @@ import androidx.compose.animation.expandVertically
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.shrinkVertically
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
@@ -57,6 +58,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.data.model.AppLanguage
 import com.example.ui.components.LiquidGlassSurface
+import com.example.ui.components.bouncePressScale
 import com.example.ui.components.scrollItemFluidMotion
 import com.example.ui.theme.LocalGlassColors
 import com.example.ui.theme.LocalNeonPalette
@@ -197,7 +199,14 @@ fun HelpScreen(
                     .scrollItemFluidMotion(listState, 0)
             ) {
                 if (showBackButton && onBack != null) {
-                    IconButton(onClick = onBack, modifier = Modifier.testTag("help_back_button")) {
+                    val backIx = remember { MutableInteractionSource() }
+                    IconButton(
+                        onClick = onBack,
+                        interactionSource = backIx,
+                        modifier = Modifier
+                            .bouncePressScale(backIx, 0.86f)
+                            .testTag("help_back_button")
+                    ) {
                         Icon(
                             imageVector = Icons.AutoMirrored.Filled.ArrowBack,
                             contentDescription = "Back",

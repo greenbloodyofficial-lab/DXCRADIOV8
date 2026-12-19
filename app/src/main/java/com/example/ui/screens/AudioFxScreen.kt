@@ -54,12 +54,13 @@ import com.example.data.model.EqualizerPreset
 import com.example.data.model.PlaybackStatus
 import com.example.ui.RadioMainUiState
 import com.example.ui.components.LiquidGlassSurface
-import com.example.ui.components.NeonAudioVisualizer
+import com.example.ui.components.LiveNeonAudioVisualizer
 import com.example.ui.components.bouncePressScale
 import com.example.ui.components.scrollItemFluidMotion
 import com.example.ui.theme.JetBrainsMonoFamily
 import com.example.ui.theme.LocalGlassColors
 import com.example.ui.theme.LocalNeonPalette
+import kotlinx.coroutines.flow.StateFlow
 import kotlin.math.roundToInt
 
 private val eqBandLabels = listOf("60Hz", "230Hz", "910Hz", "3.6k", "14k")
@@ -68,7 +69,7 @@ private val eqBandNames = listOf("Sub", "Low", "Vocal", "High", "Air")
 @Composable
 fun AudioFxScreen(
     uiState: RadioMainUiState,
-    spectrumBars: List<Float>,
+    spectrumBarsFlow: StateFlow<List<Float>>,
     onToggleEqEnabled: (Boolean) -> Unit,
     onSelectPreset: (EqualizerPreset) -> Unit,
     onResetFlat: () -> Unit,
@@ -168,8 +169,8 @@ fun AudioFxScreen(
                             )
                         }
                         Spacer(modifier = Modifier.height(6.dp))
-                        NeonAudioVisualizer(
-                            bars = spectrumBars,
+                        LiveNeonAudioVisualizer(
+                            barsFlow = spectrumBarsFlow,
                             isPlaying = isPlaying && prefs.visualizerEnabled,
                             modifier = Modifier
                                 .fillMaxWidth()

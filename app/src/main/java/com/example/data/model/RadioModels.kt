@@ -40,6 +40,17 @@ enum class AppThemeMode(
     AMOLED("Full AMOLED", "Full AMOLED", "Pure black • white stroke", "කළු + සුදු stroke පමණි")
 }
 
+enum class AnimationLimitMode(
+    val titleEn: String,
+    val titleSi: String,
+    val subtitleEn: String,
+    val subtitleSi: String
+) {
+    FULL("Full", "සම්පූර්ණ", "Zipper + smooth springs", "Zipper + smooth animations"),
+    LITE("Lite", "සැහැල්ලු", "Fast light motion (60 FPS)", "පොඩි phone සඳහා සැහැල්ලු"),
+    OFF("Off", "අක්‍රිය", "Minimal motion (best battery)", "අනවශ්‍ය animation නැත")
+}
+
 data class MediaFolderInfo(
     val bucketPath: String,
     val displayName: String,

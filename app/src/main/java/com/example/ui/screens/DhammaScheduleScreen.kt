@@ -13,7 +13,8 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
@@ -47,6 +48,7 @@ import com.example.data.model.DhammaScheduleData
 import com.example.data.model.PoyaDayInfo
 import com.example.ui.components.LiquidGlassSectionHeader
 import com.example.ui.components.LiquidGlassSurface
+import com.example.ui.components.scrollItemFluidMotion
 import com.example.ui.theme.JetBrainsMonoFamily
 import com.example.ui.theme.LiveRed
 import com.example.ui.theme.LocalGlassColors
@@ -69,8 +71,13 @@ fun DhammaScheduleScreen(
     val neon = LocalNeonPalette.current
     val glass = LocalGlassColors.current
     val nextPoyaPair = remember { findNextPoyaDay(DhammaScheduleData.poyaDays) }
+    val listState = rememberLazyListState()
+    val hasNextPoya = nextPoyaPair != null
+    val dailyHeaderIdx = if (hasNextPoya) 2 else 1
+    val poyaHeaderIdx = dailyHeaderIdx + 1 + DhammaScheduleData.dailyDhammaPrograms.size
 
     LazyColumn(
+        state = listState,
         contentPadding = PaddingValues(
             start = 14.dp,
             end = 14.dp,
@@ -82,7 +89,9 @@ fun DhammaScheduleScreen(
     ) {
         item {
             Row(
-                modifier = Modifier.fillMaxWidth(),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .scrollItemFluidMotion(listState, 0),
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 if (showBackButton) {
@@ -115,7 +124,8 @@ fun DhammaScheduleScreen(
                 val saffronGold = Color(0xFFFFD60A)
                 LiquidGlassSurface(
                     isHighlighted = true,
-                    shape = RoundedCornerShape(22.dp)
+                    shape = RoundedCornerShape(22.dp),
+                    modifier = Modifier.scrollItemFluidMotion(listState, 1)
                 ) {
                     Row(
                         modifier = Modifier
@@ -168,11 +178,16 @@ fun DhammaScheduleScreen(
 
         // Daily Dhamma & Pirith Programs
         item {
-            LiquidGlassSectionHeader(title = "Daily Programs")
+            LiquidGlassSectionHeader(
+                title = "Daily Programs",
+                modifier = Modifier.scrollItemFluidMotion(listState, dailyHeaderIdx)
+            )
         }
 
-        items(DhammaScheduleData.dailyDhammaPrograms, key = { it.id }) { slot ->
-            LiquidGlassSurface {
+        itemsIndexed(DhammaScheduleData.dailyDhammaPrograms, key = { _, it -> it.id }) { idx, slot ->
+            LiquidGlassSurface(
+                modifier = Modifier.scrollItemFluidMotion(listState, dailyHeaderIdx + 1 + idx)
+            ) {
                 Column(modifier = Modifier.padding(14.dp)) {
                     Row(
                         modifier = Modifier.fillMaxWidth(),
@@ -261,12 +276,18 @@ fun DhammaScheduleScreen(
 
         // Full Poya Calendar List
         item {
-            LiquidGlassSectionHeader(title = "Poya Calendar")
+            LiquidGlassSectionHeader(
+                title = "Poya Calendar",
+                modifier = Modifier.scrollItemFluidMotion(listState, poyaHeaderIdx)
+            )
         }
 
-        items(DhammaScheduleData.poyaDays, key = { it.dateIso }) { poya ->
+        itemsIndexed(DhammaScheduleData.poyaDays, key = { _, it -> it.dateIso }) { idx, poya ->
             val isNext = nextPoyaPair?.first?.dateIso == poya.dateIso
-            LiquidGlassSurface(isHighlighted = isNext) {
+            LiquidGlassSurface(
+                isHighlighted = isNext,
+                modifier = Modifier.scrollItemFluidMotion(listState, poyaHeaderIdx + 1 + idx)
+            ) {
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()

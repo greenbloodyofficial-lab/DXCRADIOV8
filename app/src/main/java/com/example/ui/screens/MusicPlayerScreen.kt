@@ -6,6 +6,7 @@ import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -71,6 +72,7 @@ import com.example.data.model.AppLanguage
 import com.example.data.model.LocalAudioTrackEntity
 import com.example.ui.RadioMainUiState
 import com.example.ui.components.LiquidGlassSurface
+import com.example.ui.components.bouncePressScale
 import com.example.ui.components.scrollItemFluidMotion
 import com.example.ui.theme.JetBrainsMonoFamily
 import com.example.ui.theme.LiveRed
@@ -151,12 +153,15 @@ fun MusicPlayerScreen(
                     )
                 }
                 if (clip.isLocalTrack) {
+                    val radioIx = remember { MutableInteractionSource() }
                     OutlinedButton(
                         onClick = onResumeLiveRadio,
+                        interactionSource = radioIx,
                         shape = CircleShape,
                         border = BorderStroke(1.dp, if (glass.isAmoled) Color.White else neon.secondary),
                         modifier = Modifier
                             .defaultMinSize(minHeight = 48.dp)
+                            .bouncePressScale(radioIx, 0.92f)
                             .testTag("music_return_radio_btn")
                     ) {
                         Icon(Icons.Default.Radio, contentDescription = null, tint = neon.primary, modifier = Modifier.size(16.dp))
@@ -269,7 +274,14 @@ fun MusicPlayerScreen(
                         horizontalArrangement = Arrangement.SpaceEvenly,
                         verticalAlignment = Alignment.CenterVertically
                     ) {
-                        IconButton(onClick = onToggleShuffle, modifier = Modifier.testTag("music_shuffle_btn")) {
+                        val shuffleIx = remember { MutableInteractionSource() }
+                        IconButton(
+                            onClick = onToggleShuffle,
+                            interactionSource = shuffleIx,
+                            modifier = Modifier
+                                .bouncePressScale(shuffleIx, 0.85f)
+                                .testTag("music_shuffle_btn")
+                        ) {
                             Icon(
                                 imageVector = Icons.Default.Shuffle,
                                 contentDescription = "Shuffle",
@@ -277,10 +289,14 @@ fun MusicPlayerScreen(
                                 modifier = Modifier.size(21.dp)
                             )
                         }
+                        val prevIx = remember { MutableInteractionSource() }
                         IconButton(
                             onClick = onPrevLocalTrack,
                             enabled = uiState.localTracks.isNotEmpty(),
-                            modifier = Modifier.testTag("music_prev_btn")
+                            interactionSource = prevIx,
+                            modifier = Modifier
+                                .bouncePressScale(prevIx, 0.86f)
+                                .testTag("music_prev_btn")
                         ) {
                             Icon(
                                 imageVector = Icons.Default.SkipPrevious,
@@ -289,6 +305,7 @@ fun MusicPlayerScreen(
                                 modifier = Modifier.size(28.dp)
                             )
                         }
+                        val playPauseIx = remember { MutableInteractionSource() }
                         Surface(
                             onClick = {
                                 if (clip.isLocalTrack) {
@@ -297,11 +314,13 @@ fun MusicPlayerScreen(
                                     uiState.localTracks.firstOrNull()?.let(onPlayLocalTrack)
                                 }
                             },
+                            interactionSource = playPauseIx,
                             shape = CircleShape,
                             color = if (glass.isAmoled) Color.Black else neon.primary,
                             border = if (glass.isAmoled) BorderStroke(1.3.dp, Color.White) else null,
                             modifier = Modifier
                                 .size(56.dp)
+                                .bouncePressScale(playPauseIx, 0.90f)
                                 .testTag("music_play_pause_btn")
                         ) {
                             Box(contentAlignment = Alignment.Center) {
@@ -313,10 +332,14 @@ fun MusicPlayerScreen(
                                 )
                             }
                         }
+                        val nextIx = remember { MutableInteractionSource() }
                         IconButton(
                             onClick = onNextLocalTrack,
                             enabled = uiState.localTracks.isNotEmpty(),
-                            modifier = Modifier.testTag("music_next_btn")
+                            interactionSource = nextIx,
+                            modifier = Modifier
+                                .bouncePressScale(nextIx, 0.86f)
+                                .testTag("music_next_btn")
                         ) {
                             Icon(
                                 imageVector = Icons.Default.SkipNext,
@@ -325,7 +348,14 @@ fun MusicPlayerScreen(
                                 modifier = Modifier.size(28.dp)
                             )
                         }
-                        IconButton(onClick = onToggleRepeatOne, modifier = Modifier.testTag("music_repeat_btn")) {
+                        val repeatIx = remember { MutableInteractionSource() }
+                        IconButton(
+                            onClick = onToggleRepeatOne,
+                            interactionSource = repeatIx,
+                            modifier = Modifier
+                                .bouncePressScale(repeatIx, 0.85f)
+                                .testTag("music_repeat_btn")
+                        ) {
                             Icon(
                                 imageVector = if (clip.repeatOne) Icons.Default.RepeatOne else Icons.Default.Repeat,
                                 contentDescription = "Repeat",
@@ -423,6 +453,7 @@ fun MusicPlayerScreen(
             }
         }
 
+        val searchOffset = if (uiState.localTracks.isNotEmpty()) 1 else 0
         if (uiState.localTracks.isNotEmpty()) {
             item(key = "music_search_bar") {
                 OutlinedTextField(
@@ -457,6 +488,7 @@ fun MusicPlayerScreen(
                     ),
                     modifier = Modifier
                         .fillMaxWidth()
+                        .scrollItemFluidMotion(listState, 3)
                         .testTag("music_search_input")
                 )
             }
@@ -464,7 +496,10 @@ fun MusicPlayerScreen(
 
         if (displayedTracks.isEmpty()) {
             item(key = "music_empty_card") {
-                LiquidGlassSurface(shape = RoundedCornerShape(22.dp)) {
+                LiquidGlassSurface(
+                    shape = RoundedCornerShape(22.dp),
+                    modifier = Modifier.scrollItemFluidMotion(listState, 3 + searchOffset)
+                ) {
                     Column(
                         modifier = Modifier
                             .fillMaxWidth()
@@ -484,8 +519,10 @@ fun MusicPlayerScreen(
                             fontWeight = FontWeight.SemiBold,
                             fontSize = 15.sp
                         )
+                        val chooseIx = remember { MutableInteractionSource() }
                         Button(
                             onClick = onOpenFolderPicker,
+                            interactionSource = chooseIx,
                             shape = CircleShape,
                             colors = ButtonDefaults.buttonColors(
                                 containerColor = if (glass.isAmoled) Color.White else neon.primary,
@@ -493,6 +530,7 @@ fun MusicPlayerScreen(
                             ),
                             modifier = Modifier
                                 .defaultMinSize(minHeight = 48.dp)
+                                .bouncePressScale(chooseIx, 0.93f)
                                 .testTag("music_empty_choose_folders_btn")
                         ) {
                             Icon(Icons.Default.FolderOpen, contentDescription = null, modifier = Modifier.size(16.dp))
@@ -518,7 +556,7 @@ fun MusicPlayerScreen(
                     },
                     modifier = Modifier
                         .fillMaxWidth()
-                        .scrollItemFluidMotion(listState, index + 3)
+                        .scrollItemFluidMotion(listState, index + 3 + searchOffset)
                         .testTag("music_track_row_${track.id}")
                 ) {
                     Row(

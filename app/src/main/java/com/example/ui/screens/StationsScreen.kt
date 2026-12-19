@@ -109,8 +109,8 @@ import com.example.ui.components.LayoutModePickerDialog
 import com.example.ui.components.LiquidGlassSurface
 import com.example.ui.components.List1StationRow
 import com.example.ui.components.LiveBadgePill
+import com.example.ui.components.LiveNeonAudioVisualizer
 import com.example.ui.components.LogoMini5Tile
-import com.example.ui.components.NeonAudioVisualizer
 import com.example.ui.components.RecentFavoritesStrip
 import com.example.ui.components.StationArtwork
 import com.example.ui.components.bouncePressScale
@@ -118,17 +118,19 @@ import com.example.ui.components.gridItemFluidMotion
 import com.example.ui.components.layoutModeIcon
 import com.example.ui.theme.JetBrainsMonoFamily
 import com.example.ui.theme.LiveRed
+import com.example.ui.theme.LocalAnimationPolicy
 import com.example.ui.theme.LocalAppStrings
 import com.example.ui.theme.LocalGlassColors
 import com.example.ui.theme.LocalNeonPalette
 import com.example.ui.theme.SuccessGreen
+import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.map
 
 @Composable
 fun StationsScreen(
     uiState: RadioMainUiState,
-    spectrumBars: List<Float>,
+    spectrumBarsFlow: StateFlow<List<Float>>,
     onSelectFilter: (StationFilter) -> Unit,
     onSearchChange: (String) -> Unit,
     onPlayStation: (StationEntity) -> Unit,
@@ -157,6 +159,7 @@ fun StationsScreen(
     val neon = LocalNeonPalette.current
     val glass = LocalGlassColors.current
     val strings = LocalAppStrings.current
+    val policy = LocalAnimationPolicy.current
     val context = LocalContext.current
     val activeStation = uiState.playback.activeStation
     val isPlaying = uiState.playback.status == PlaybackStatus.PLAYING
@@ -217,27 +220,35 @@ fun StationsScreen(
         val showRecentRow = (uiState.recentStations.isNotEmpty() || uiState.favoriteStations.isNotEmpty()) &&
             uiState.searchQuery.isEmpty() && !reorderMode
 
-        val gridHeaderCount = 3 +
-            (if (reorderMode) 1 else 0) +
-            (if (showSearchBar || uiState.searchQuery.isNotEmpty()) 1 else 0) +
-            (if (activeStation != null) 1 else 0) +
-            (if (showRecentRow) 1 else 0)
+        val showSearchItem = showSearchBar || uiState.searchQuery.isNotEmpty()
+        val headerIdx = 0
+        val reorderIdx = if (reorderMode) 1 else -1
+        val searchIdx = if (showSearchItem) (if (reorderMode) 2 else 1) else -1
+        val heroIdx = if (activeStation != null) 1 + (if (reorderMode) 1 else 0) + (if (showSearchItem) 1 else 0) else -1
+        val quickActionsIdx = 1 + (if (reorderMode) 1 else 0) + (if (showSearchItem) 1 else 0) + (if (activeStation != null) 1 else 0)
+        val recentIdx = if (showRecentRow) quickActionsIdx + 1 else -1
+        val filterChipsIdx = quickActionsIdx + 1 + (if (showRecentRow) 1 else 0)
+        val gridHeaderCount = filterChipsIdx + 1
 
         Box(modifier = Modifier.fillMaxSize()) {
             AnimatedContent(
                 targetState = effectiveMode,
                 transitionSpec = {
-                    (fadeIn(animationSpec = tween(250, easing = FastOutSlowInEasing)) +
-                        scaleIn(
-                            initialScale = 0.96f,
-                            animationSpec = spring(
-                                dampingRatio = Spring.DampingRatioLowBouncy,
-                                stiffness = Spring.StiffnessMediumLow
+                    if (policy.useSpringPhysics) {
+                        (fadeIn(animationSpec = tween(220, easing = FastOutSlowInEasing)) +
+                            scaleIn(
+                                initialScale = 0.96f,
+                                animationSpec = spring(
+                                    dampingRatio = Spring.DampingRatioNoBouncy,
+                                    stiffness = Spring.StiffnessMedium
+                                )
+                            )) togetherWith (
+                            fadeOut(animationSpec = tween(130, easing = FastOutSlowInEasing)) +
+                                scaleOut(targetScale = 1.02f, animationSpec = tween(130))
                             )
-                        )) togetherWith (
-                        fadeOut(animationSpec = tween(150, easing = FastOutSlowInEasing)) +
-                            scaleOut(targetScale = 1.02f, animationSpec = tween(150))
-                        )
+                    } else {
+                        fadeIn(animationSpec = tween(0)) togetherWith fadeOut(animationSpec = tween(0))
+                    }
                 },
                 label = "stationLayoutModeWave",
                 modifier = Modifier.fillMaxSize()
@@ -299,7 +310,9 @@ fun StationsScreen(
                 // Top Brand Header with DXCRADIO Logo + Quick Action Buttons
                 item(span = { GridItemSpan(columns) }) {
                     Row(
-                        modifier = Modifier.fillMaxWidth(),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .gridItemFluidMotion(modeGridState, headerIdx, forceDirection = -1),
                         horizontalArrangement = Arrangement.SpaceBetween,
                         verticalAlignment = Alignment.CenterVertically
                     ) {
@@ -424,7 +437,11 @@ fun StationsScreen(
                 // Reorder Mode Banner
                 if (reorderMode) {
                     item(span = { GridItemSpan(columns) }) {
-                        LiquidGlassSurface(isHighlighted = true, shape = RoundedCornerShape(16.dp)) {
+                        LiquidGlassSurface(
+                            isHighlighted = true,
+                            shape = RoundedCornerShape(16.dp),
+                            modifier = Modifier.gridItemFluidMotion(modeGridState, reorderIdx, forceDirection = 1)
+                        ) {
                             Row(
                                 modifier = Modifier
                                     .fillMaxWidth()
@@ -439,17 +456,20 @@ fun StationsScreen(
                                     fontWeight = FontWeight.SemiBold,
                                     modifier = Modifier.weight(1f)
                                 )
+                                val doneBtnIx = remember { MutableInteractionSource() }
                                 Surface(
                                     onClick = { reorderMode = false },
+                                    interactionSource = doneBtnIx,
                                     shape = CircleShape,
-                                    color = neon.primary
+                                    color = neon.primary,
+                                    modifier = Modifier.bouncePressScale(doneBtnIx, pressedScale = 0.90f)
                                 ) {
                                     Text(
                                         text = strings.done,
                                         color = glass.onAccent,
                                         fontSize = 11.sp,
                                         fontWeight = FontWeight.Bold,
-                                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 4.dp)
+                                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp)
                                     )
                                 }
                             }
@@ -490,6 +510,7 @@ fun StationsScreen(
                             ),
                             modifier = Modifier
                                 .fillMaxWidth()
+                                .gridItemFluidMotion(modeGridState, searchIdx, forceDirection = -1)
                                 .testTag("station_search_input")
                         )
                     }
@@ -504,6 +525,7 @@ fun StationsScreen(
                             onClick = onOpenFullPlayer,
                             modifier = Modifier
                                 .fillMaxWidth()
+                                .gridItemFluidMotion(modeGridState, heroIdx, forceDirection = 1)
                                 .testTag("hero_now_playing_card")
                         ) {
                             Column(modifier = Modifier.padding(horizontal = 12.dp, vertical = 10.dp)) {
@@ -603,8 +625,8 @@ fun StationsScreen(
 
                                 if (uiState.preferences.visualizerEnabled) {
                                     Spacer(modifier = Modifier.height(8.dp))
-                                    NeonAudioVisualizer(
-                                        bars = spectrumBars,
+                                    LiveNeonAudioVisualizer(
+                                        barsFlow = spectrumBarsFlow,
                                         isPlaying = isPlaying,
                                         modifier = Modifier
                                             .fillMaxWidth()
@@ -626,11 +648,14 @@ fun StationsScreen(
                                             fontSize = 11.sp,
                                             modifier = Modifier.weight(1f)
                                         )
+                                        val retryIx = remember { MutableInteractionSource() }
                                         Surface(
                                             onClick = onReconnectStream,
+                                            interactionSource = retryIx,
                                             shape = CircleShape,
                                             color = neon.primary.copy(alpha = 0.2f),
-                                            border = BorderStroke(1.dp, neon.primary)
+                                            border = BorderStroke(1.dp, neon.primary),
+                                            modifier = Modifier.bouncePressScale(retryIx, pressedScale = 0.90f)
                                         ) {
                                             Text(
                                                 text = strings.retry,
@@ -652,6 +677,7 @@ fun StationsScreen(
                     Row(
                         modifier = Modifier
                             .fillMaxWidth()
+                            .gridItemFluidMotion(modeGridState, quickActionsIdx, forceDirection = -1)
                             .horizontalScroll(rememberScrollState()),
                         horizontalArrangement = Arrangement.spacedBy(8.dp)
                     ) {
@@ -726,7 +752,8 @@ fun StationsScreen(
                             favoriteStations = uiState.favoriteStations,
                             activeStationId = activeStation?.id,
                             isPlaying = isPlaying,
-                            onPlayStation = onPlayStation
+                            onPlayStation = onPlayStation,
+                            modifier = Modifier.gridItemFluidMotion(modeGridState, recentIdx, forceDirection = 1)
                         )
                     }
                 }
@@ -736,6 +763,7 @@ fun StationsScreen(
                     Row(
                         modifier = Modifier
                             .fillMaxWidth()
+                            .gridItemFluidMotion(modeGridState, filterChipsIdx, forceDirection = -1)
                             .horizontalScroll(rememberScrollState()),
                         horizontalArrangement = Arrangement.spacedBy(6.dp)
                     ) {
@@ -788,6 +816,7 @@ fun StationsScreen(
                         LiquidGlassSurface(
                             modifier = Modifier
                                 .fillMaxWidth()
+                                .gridItemFluidMotion(modeGridState, gridHeaderCount, forceDirection = -1)
                                 .padding(vertical = 8.dp)
                         ) {
                             Column(
@@ -816,16 +845,20 @@ fun StationsScreen(
                         val isStationError = isCurrent && hasPlaybackError
                         val programText = if (isCurrent) uiState.playback.icyMetadata else null
                         val itemGridIndex = gridHeaderCount + idx
-                        val scrollMotionMod = Modifier
-                            .animateItem(
-                                fadeInSpec = tween(220, easing = FastOutSlowInEasing),
-                                fadeOutSpec = tween(140),
-                                placementSpec = spring(
-                                    dampingRatio = Spring.DampingRatioLowBouncy,
-                                    stiffness = Spring.StiffnessMediumLow
+                        val scrollMotionMod = if (policy.useSpringPhysics) {
+                            Modifier
+                                .animateItem(
+                                    fadeInSpec = tween(180, easing = FastOutSlowInEasing),
+                                    fadeOutSpec = tween(120),
+                                    placementSpec = spring(
+                                        dampingRatio = Spring.DampingRatioNoBouncy,
+                                        stiffness = Spring.StiffnessMedium
+                                    )
                                 )
-                            )
-                            .gridItemFluidMotion(modeGridState, itemGridIndex)
+                                .gridItemFluidMotion(modeGridState, itemGridIndex)
+                        } else {
+                            Modifier.gridItemFluidMotion(modeGridState, itemGridIndex)
+                        }
                         val pickLogoAction = {
                             artworkTargetStationId = station.id
                             logoPickerLauncher.launch(

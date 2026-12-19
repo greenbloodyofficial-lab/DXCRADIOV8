@@ -11,6 +11,7 @@ import androidx.datastore.preferences.core.longPreferencesKey
 import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.core.stringSetPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
+import com.example.data.model.AnimationLimitMode
 import com.example.data.model.AppLanguage
 import com.example.data.model.AppThemeMode
 import com.example.data.model.EqualizerPreset
@@ -45,7 +46,8 @@ data class UserAudioPreferences(
     val dataLimitUnitMb: Boolean = true,
     val lowDataMode: Boolean = false,
     val lastStationId: String = "rangiri_sl",
-    val selectedMediaFolders: Set<String> = emptySet()
+    val selectedMediaFolders: Set<String> = emptySet(),
+    val animationLimitMode: AnimationLimitMode = AnimationLimitMode.FULL
 ) {
     val compactGridMode: Boolean
         get() = stationLayoutMode == StationLayoutMode.COMPACT_4 ||
@@ -89,6 +91,7 @@ class PreferencesRepository(private val context: Context) {
         val LOW_DATA_MODE = booleanPreferencesKey("low_data_mode")
         val LAST_STATION_ID = stringPreferencesKey("last_station_id")
         val SELECTED_MEDIA_FOLDERS = stringSetPreferencesKey("selected_media_folders")
+        val ANIMATION_LIMIT_MODE = stringPreferencesKey("animation_limit_mode")
     }
 
     val preferencesFlow: Flow<UserAudioPreferences> = context.dataStore.data.map { prefs ->
@@ -116,6 +119,10 @@ class PreferencesRepository(private val context: Context) {
         val resolvedThemeMode = AppThemeMode.entries.firstOrNull { it.name == appThemeName }
             ?: AppThemeMode.SYSTEM
 
+        val animLimitName = prefs[Keys.ANIMATION_LIMIT_MODE] ?: AnimationLimitMode.FULL.name
+        val resolvedAnimLimit = AnimationLimitMode.entries.firstOrNull { it.name == animLimitName }
+            ?: AnimationLimitMode.FULL
+
         UserAudioPreferences(
             appThemeMode = resolvedThemeMode,
             neonTheme = NeonThemePreset.entries.firstOrNull { it.name == themeName }
@@ -142,12 +149,17 @@ class PreferencesRepository(private val context: Context) {
             dataLimitUnitMb = prefs[Keys.DATA_LIMIT_UNIT_MB] ?: true,
             lowDataMode = prefs[Keys.LOW_DATA_MODE] ?: false,
             lastStationId = prefs[Keys.LAST_STATION_ID] ?: "rangiri_sl",
-            selectedMediaFolders = prefs[Keys.SELECTED_MEDIA_FOLDERS] ?: emptySet()
+            selectedMediaFolders = prefs[Keys.SELECTED_MEDIA_FOLDERS] ?: emptySet(),
+            animationLimitMode = resolvedAnimLimit
         )
     }
 
     suspend fun setAppThemeMode(mode: AppThemeMode) {
         context.dataStore.edit { it[Keys.APP_THEME_MODE] = mode.name }
+    }
+
+    suspend fun setAnimationLimitMode(mode: AnimationLimitMode) {
+        context.dataStore.edit { it[Keys.ANIMATION_LIMIT_MODE] = mode.name }
     }
 
     suspend fun setSelectedMediaFolders(folders: Set<String>) {

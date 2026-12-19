@@ -33,7 +33,6 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.navigationBarsPadding
-import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.size
@@ -41,6 +40,7 @@ import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.pager.HorizontalPager
+import androidx.compose.foundation.pager.PagerDefaults
 import androidx.compose.foundation.pager.PagerState
 import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.foundation.shape.CircleShape
@@ -68,6 +68,7 @@ import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
@@ -114,9 +115,12 @@ import com.example.ui.screens.MusicPlayerScreen
 import com.example.ui.screens.SettingsScreen
 import com.example.ui.screens.StationsScreen
 import com.example.ui.theme.LiveRed
+import com.example.ui.theme.LocalAnimationPolicy
 import com.example.ui.theme.LocalAppStrings
+import com.example.ui.theme.LocalBottomDockClearancePx
 import com.example.ui.theme.LocalGlassColors
 import com.example.ui.theme.LocalNeonPalette
+import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.launch
 import kotlin.math.abs
 import kotlin.math.roundToInt
@@ -139,7 +143,7 @@ fun HelaWaveRoot(
     viewModel: RadioPlayerViewModel
 ) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
-    val spectrumBars by viewModel.spectrumBars.collectAsStateWithLifecycle()
+    val spectrumBarsFlow = viewModel.spectrumBars
     val context = LocalContext.current
     val coroutineScope = rememberCoroutineScope()
 
@@ -160,17 +164,28 @@ fun HelaWaveRoot(
         }
     }
 
+    val animationPolicy = LocalAnimationPolicy.current
+
     val navigateToTab: (Int) -> Unit = { targetIndex ->
         showHelpOverlay = false
         showDhammaOverlay = false
         coroutineScope.launch {
-            pagerState.animateScrollToPage(
-                page = targetIndex.coerceIn(0, 4),
-                animationSpec = spring(
-                    dampingRatio = Spring.DampingRatioLowBouncy,
-                    stiffness = Spring.StiffnessMediumLow
+            val safeTarget = targetIndex.coerceIn(0, 4)
+            if (animationPolicy.useAnimatedTransitions) {
+                pagerState.animateScrollToPage(
+                    page = safeTarget,
+                    animationSpec = if (animationPolicy.useSpringPhysics) {
+                        spring(
+                            dampingRatio = Spring.DampingRatioNoBouncy,
+                            stiffness = Spring.StiffnessMedium
+                        )
+                    } else {
+                        tween(durationMillis = 160, easing = FastOutSlowInEasing)
+                    }
                 )
-            )
+            } else {
+                pagerState.scrollToPage(safeTarget)
+            }
         }
     }
 
@@ -217,7 +232,7 @@ fun HelaWaveRoot(
 
     BoxWithConstraints(modifier = Modifier.fillMaxSize()) {
         val isWideScreen = maxWidth >= 820.dp
-        val morphProgress by animateFloatAsState(
+        val morphProgressState = animateFloatAsState(
             targetValue = if (showFullPlayer && !isWideScreen) 1f else 0f,
             animationSpec = spring(
                 dampingRatio = Spring.DampingRatioLowBouncy,
@@ -237,11 +252,19 @@ fun HelaWaveRoot(
                     )
                 },
                 modifier = Modifier.graphicsLayer {
-                    val scale = 1f - (morphProgress * 0.06f)
-                    scaleX = scale
-                    scaleY = scale
-                    alpha = 1f - (morphProgress * 0.26f)
-                    translationY = -morphProgress * 20f
+                    val morphProgress = morphProgressState.value
+                    if (morphProgress > 0.001f) {
+                        val scale = 1f - (morphProgress * 0.06f)
+                        scaleX = scale
+                        scaleY = scale
+                        alpha = 1f - (morphProgress * 0.26f)
+                        translationY = -morphProgress * 20f
+                    } else {
+                        scaleX = 1f
+                        scaleY = 1f
+                        alpha = 1f
+                        translationY = 0f
+                    }
                 }
             ) { _ ->
                 if (isWideScreen) {
@@ -305,7 +328,7 @@ fun HelaWaveRoot(
                             MainSwipePager(
                                 pagerState = pagerState,
                                 uiState = uiState,
-                                spectrumBars = spectrumBars,
+                                spectrumBarsFlow = spectrumBarsFlow,
                                 viewModel = viewModel,
                                 bottomContentPadding = 24.dp,
                                 onNavigateToTab = navigateToTab,
@@ -341,7 +364,7 @@ fun HelaWaveRoot(
                         ) {
                             FullPlayerPane(
                                 uiState = uiState,
-                                spectrumBars = spectrumBars,
+                                spectrumBarsFlow = spectrumBarsFlow,
                                 showCloseButton = false,
                                 onClose = {},
                                 onPlayPause = viewModel::togglePlayPause,
@@ -373,33 +396,37 @@ fun HelaWaveRoot(
                             .fillMaxSize()
                             .statusBarsPadding()
                     ) {
-                        MainSwipePager(
-                            pagerState = pagerState,
-                            uiState = uiState,
-                            spectrumBars = spectrumBars,
-                            viewModel = viewModel,
-                            bottomContentPadding = measuredBottomPadding,
-                            onNavigateToTab = navigateToTab,
-                            onOpenDhammaSchedule = openDhammaSchedule,
-                            onOpenHelp = openHelpScreen,
-                            onOpenMediaFolders = openMediaFolders,
-                            onOpenFullPlayer = { showFullPlayer = true },
-                            onOpenAddCustomDialog = { showAddCustomDialog = true },
-                            onShareStation = shareStation,
-                            onShareRecording = shareRecording
-                        )
+                        CompositionLocalProvider(
+                            LocalBottomDockClearancePx provides bottomDockHeightPx.toFloat()
+                        ) {
+                            MainSwipePager(
+                                pagerState = pagerState,
+                                uiState = uiState,
+                                spectrumBarsFlow = spectrumBarsFlow,
+                                viewModel = viewModel,
+                                bottomContentPadding = measuredBottomPadding,
+                                onNavigateToTab = navigateToTab,
+                                onOpenDhammaSchedule = openDhammaSchedule,
+                                onOpenHelp = openHelpScreen,
+                                onOpenMediaFolders = openMediaFolders,
+                                onOpenFullPlayer = { showFullPlayer = true },
+                                onOpenAddCustomDialog = { showAddCustomDialog = true },
+                                onShareStation = shareStation,
+                                onShareRecording = shareRecording
+                            )
 
-                        SecondaryOverlays(
-                            showHelpOverlay = showHelpOverlay,
-                            showDhammaOverlay = showDhammaOverlay,
-                            uiState = uiState,
-                            bottomContentPadding = measuredBottomPadding,
-                            onCloseHelp = { showHelpOverlay = false },
-                            onCloseDhamma = { showDhammaOverlay = false },
-                            onPlayStationById = viewModel::playStationById,
-                            onSetProgramAlarm = viewModel::setDhammaProgramAlarm,
-                            onScheduleProgramRecord = viewModel::scheduleDhammaProgramAutoRecord
-                        )
+                            SecondaryOverlays(
+                                showHelpOverlay = showHelpOverlay,
+                                showDhammaOverlay = showDhammaOverlay,
+                                uiState = uiState,
+                                bottomContentPadding = measuredBottomPadding,
+                                onCloseHelp = { showHelpOverlay = false },
+                                onCloseDhamma = { showDhammaOverlay = false },
+                                onPlayStationById = viewModel::playStationById,
+                                onSetProgramAlarm = viewModel::setDhammaProgramAlarm,
+                                onScheduleProgramRecord = viewModel::scheduleDhammaProgramAutoRecord
+                            )
+                        }
 
                         Box(
                             modifier = Modifier
@@ -486,7 +513,7 @@ fun HelaWaveRoot(
                 BackHandler { showFullPlayer = false }
                 FullPlayerPane(
                     uiState = uiState,
-                    spectrumBars = spectrumBars,
+                    spectrumBarsFlow = spectrumBarsFlow,
                     showCloseButton = true,
                     onClose = { showFullPlayer = false },
                     onPlayPause = viewModel::togglePlayPause,
@@ -541,7 +568,7 @@ fun HelaWaveRoot(
 private fun MainSwipePager(
     pagerState: PagerState,
     uiState: RadioMainUiState,
-    spectrumBars: List<Float>,
+    spectrumBarsFlow: StateFlow<List<Float>>,
     viewModel: RadioPlayerViewModel,
     bottomContentPadding: Dp,
     onNavigateToTab: (Int) -> Unit,
@@ -553,15 +580,22 @@ private fun MainSwipePager(
     onShareStation: (StationEntity) -> Unit,
     onShareRecording: (RecordedClipEntity) -> Unit
 ) {
+    val policy = LocalAnimationPolicy.current
+    val pagerFling = PagerDefaults.flingBehavior(
+        state = pagerState,
+        snapPositionalThreshold = 0.25f
+    )
     HorizontalPager(
         state = pagerState,
-        beyondViewportPageCount = 1,
+        beyondViewportPageCount = policy.beyondViewportPages,
+        flingBehavior = pagerFling,
+        key = { it },
         modifier = Modifier.fillMaxSize()
     ) { page ->
         when (page) {
             TAB_RADIO -> StationsScreen(
                 uiState = uiState,
-                spectrumBars = spectrumBars,
+                spectrumBarsFlow = spectrumBarsFlow,
                 onSelectFilter = viewModel::selectFilter,
                 onSearchChange = viewModel::updateSearchQuery,
                 onPlayStation = viewModel::playStation,
@@ -589,7 +623,7 @@ private fun MainSwipePager(
 
             TAB_FX -> AudioFxScreen(
                 uiState = uiState,
-                spectrumBars = spectrumBars,
+                spectrumBarsFlow = spectrumBarsFlow,
                 onToggleEqEnabled = viewModel::setEqEnabled,
                 onSelectPreset = viewModel::selectEqPreset,
                 onResetFlat = viewModel::resetEqualizerFlat,
@@ -649,6 +683,7 @@ private fun MainSwipePager(
             TAB_SETTINGS -> SettingsScreen(
                 uiState = uiState,
                 onSelectThemeMode = viewModel::setAppThemeMode,
+                onSelectAnimationLimitMode = viewModel::setAnimationLimitMode,
                 onSelectNeonTheme = viewModel::setNeonTheme,
                 onToggleVisualizer = viewModel::setVisualizerEnabled,
                 onSelectLayoutMode = viewModel::setStationLayoutMode,
@@ -934,51 +969,58 @@ private fun LiquidGlassCapsuleNavBar(
             val slotWidth = if (tabs.isNotEmpty()) maxWidth / tabs.size else maxWidth
             val maxPosition = (tabs.size - 1).coerceAtLeast(0).toFloat()
 
-            // Real-time water-slide offset driven directly by swipe drag progress
-            val pageFraction by remember {
-                derivedStateOf {
-                    (pagerState.currentPage + pagerState.currentPageOffsetFraction)
-                        .coerceIn(0f, maxPosition)
+            val pillFillColor = remember(glass, neon.primary) {
+                when {
+                    glass.isAmoled -> Color.Transparent
+                    glass.isLight -> neon.primary.copy(alpha = 0.14f)
+                    else -> Color.White.copy(alpha = 0.14f)
                 }
             }
-            val dragVelocityFactor by remember {
-                derivedStateOf {
-                    val frac = abs(pagerState.currentPageOffsetFraction)
-                    // Peaks at 0.5 mid-swipe for organic water-droplet stretch
-                    (if (frac <= 0.5f) frac * 2f else (1f - frac) * 2f).coerceIn(0f, 1f)
-                }
+            val pillBorderBrush = remember(glass, neon.primary) {
+                Brush.verticalGradient(
+                    colors = when {
+                        glass.isAmoled -> listOf(
+                            Color.White.copy(alpha = 0.92f),
+                            Color.White.copy(alpha = 0.45f)
+                        )
+                        glass.isLight -> listOf(
+                            neon.primary.copy(alpha = 0.55f),
+                            neon.primary.copy(alpha = 0.22f)
+                        )
+                        else -> listOf(
+                            Color.White.copy(alpha = 0.36f),
+                            Color.White.copy(alpha = 0.08f)
+                        )
+                    }
+                )
             }
+            val pillBorderWidth = if (glass.isAmoled) 1.0.dp else 0.75.dp
 
-            val indicatorX = slotWidth * pageFraction
-            val liquidStretchX = 1f + dragVelocityFactor * 0.22f
-            val liquidSquashY = 1f - dragVelocityFactor * 0.08f
-
+            val policy = LocalAnimationPolicy.current
+            // Pure GPU-phase water-slide translation + stretch (zero recomposition/relayout on swipe!)
             Box(
                 modifier = Modifier
-                    .offset(x = indicatorX)
                     .width(slotWidth)
                     .height(50.dp)
                     .graphicsLayer {
-                        scaleX = liquidStretchX
-                        scaleY = liquidSquashY
+                        val pos = (pagerState.currentPage + pagerState.currentPageOffsetFraction)
+                            .coerceIn(0f, maxPosition)
+                        val frac = abs(pagerState.currentPageOffsetFraction)
+                        val wave = (if (frac <= 0.5f) frac * 2f else (1f - frac) * 2f).coerceIn(0f, 1f)
+                        translationX = pos * size.width
+                        if (policy.pillStretchEnabled) {
+                            scaleX = 1f + wave * 0.24f
+                            scaleY = 1f - wave * 0.08f
+                        } else {
+                            scaleX = 1f
+                            scaleY = 1f
+                        }
                     }
                     .clip(CircleShape)
-                    .background(
-                        if (glass.isAmoled) Color.Transparent
-                        else if (glass.isLight) neon.primary.copy(alpha = 0.14f)
-                        else Color.White.copy(alpha = 0.14f)
-                    )
+                    .background(pillFillColor)
                     .border(
-                        width = if (glass.isAmoled) 1.0.dp else 0.75.dp,
-                        brush = Brush.verticalGradient(
-                            colors = if (glass.isAmoled) {
-                                listOf(Color.White.copy(alpha = 0.90f), Color.White.copy(alpha = 0.45f))
-                            } else if (glass.isLight) {
-                                listOf(neon.primary.copy(alpha = 0.55f), neon.primary.copy(alpha = 0.22f))
-                            } else {
-                                listOf(Color.White.copy(alpha = 0.36f), Color.White.copy(alpha = 0.08f))
-                            }
-                        ),
+                        width = pillBorderWidth,
+                        brush = pillBorderBrush,
                         shape = CircleShape
                     )
             )
@@ -991,14 +1033,20 @@ private fun LiquidGlassCapsuleNavBar(
                 tabs.forEach { tab ->
                     val selected = settledIndex == tab.index
                     val tabInteraction = remember { MutableInteractionSource() }
-                    val iconScale by animateFloatAsState(
-                        targetValue = if (selected) 1.12f else 1f,
-                        animationSpec = spring(
-                            dampingRatio = Spring.DampingRatioMediumBouncy,
-                            stiffness = Spring.StiffnessMedium
-                        ),
-                        label = "navTabIconScale_${tab.tag}"
-                    )
+                    val iconScaleState = if (policy.useAnimatedTransitions) {
+                        animateFloatAsState(
+                            targetValue = if (selected) (if (policy.useSpringPhysics) 1.12f else 1.06f) else 1f,
+                            animationSpec = if (policy.useSpringPhysics) {
+                                spring(
+                                    dampingRatio = Spring.DampingRatioMediumBouncy,
+                                    stiffness = Spring.StiffnessMedium
+                                )
+                            } else {
+                                tween(durationMillis = 100)
+                            },
+                            label = "navTabIconScale_${tab.tag}"
+                        )
+                    } else null
                     Surface(
                         onClick = { onSelectTab(tab.index) },
                         interactionSource = tabInteraction,
@@ -1022,8 +1070,9 @@ private fun LiquidGlassCapsuleNavBar(
                                 modifier = Modifier
                                     .size(20.dp)
                                     .graphicsLayer {
-                                        scaleX = iconScale
-                                        scaleY = iconScale
+                                        val s = iconScaleState?.value ?: 1f
+                                        scaleX = s
+                                        scaleY = s
                                     }
                             )
                             Spacer(modifier = Modifier.height(2.dp))

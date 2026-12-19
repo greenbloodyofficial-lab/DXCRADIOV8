@@ -857,6 +857,13 @@ class RadioPlayerViewModel(application: Application) : AndroidViewModel(applicat
         }
     }
 
+    fun setAnimationLimitMode(mode: com.example.data.model.AnimationLimitMode) {
+        viewModelScope.launch {
+            repository.setAnimationLimitMode(mode)
+            _toastMessage.value = "Animation: ${mode.titleEn}"
+        }
+    }
+
     fun setNeonTheme(preset: NeonThemePreset) {
         viewModelScope.launch { repository.setNeonTheme(preset) }
     }

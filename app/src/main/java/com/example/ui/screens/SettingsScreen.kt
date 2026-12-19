@@ -127,6 +127,8 @@ import com.example.ui.components.bouncePressScale
 import com.example.ui.components.scrollItemFluidMotion
 import com.example.ui.theme.BufferingAmber
 import com.example.ui.theme.JetBrainsMonoFamily
+import com.example.data.model.AnimationLimitMode
+import com.example.ui.theme.LocalAnimationPolicy
 import com.example.ui.theme.LocalAppStrings
 import com.example.ui.theme.LocalGlassColors
 import com.example.ui.theme.LocalNeonPalette
@@ -136,6 +138,7 @@ import com.example.ui.theme.SuccessGreen
 fun SettingsScreen(
     uiState: RadioMainUiState,
     onSelectThemeMode: (AppThemeMode) -> Unit,
+    onSelectAnimationLimitMode: (AnimationLimitMode) -> Unit,
     onSelectNeonTheme: (NeonThemePreset) -> Unit,
     onToggleVisualizer: (Boolean) -> Unit,
     onSelectLayoutMode: (StationLayoutMode) -> Unit,
@@ -161,6 +164,7 @@ fun SettingsScreen(
     val neon = LocalNeonPalette.current
     val glass = LocalGlassColors.current
     val strings = LocalAppStrings.current
+    val animationPolicy = LocalAnimationPolicy.current
     val prefs = uiState.preferences
     val context = LocalContext.current
     val lifecycleOwner = LocalLifecycleOwner.current
@@ -441,7 +445,9 @@ fun SettingsScreen(
         item(key = "language_and_lockscreen_card") {
             LiquidGlassSurface(
                 isHighlighted = true,
-                modifier = Modifier.animateItem(placementSpec = itemMotionSpec)
+                modifier = Modifier
+                    .animateItem(placementSpec = itemMotionSpec)
+                    .scrollItemFluidMotion(listState, 2)
             ) {
                 Column(
                     modifier = Modifier.padding(14.dp),
@@ -515,8 +521,10 @@ fun SettingsScreen(
                     )
 
                     if (!areNotificationsEnabled && Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+                        val notifPermIx = remember { MutableInteractionSource() }
                         Button(
                             onClick = { notificationPermissionLauncher.launch(Manifest.permission.POST_NOTIFICATIONS) },
+                            interactionSource = notifPermIx,
                             shape = CircleShape,
                             colors = ButtonDefaults.buttonColors(
                                 containerColor = neon.primary,
@@ -525,6 +533,7 @@ fun SettingsScreen(
                             modifier = Modifier
                                 .fillMaxWidth()
                                 .defaultMinSize(minHeight = 48.dp)
+                                .bouncePressScale(notifPermIx, 0.94f)
                                 .testTag("settings_lockscreen_permission_button")
                         ) {
                             Icon(Icons.Default.NotificationsActive, contentDescription = null, modifier = Modifier.size(18.dp))
@@ -541,7 +550,7 @@ fun SettingsScreen(
             LiquidGlassSurface(
                 modifier = Modifier
                     .animateItem(placementSpec = itemMotionSpec)
-                    .scrollItemFluidMotion(listState, 2)
+                    .scrollItemFluidMotion(listState, 3)
             ) {
                 Column(
                     modifier = Modifier.padding(14.dp),
@@ -841,7 +850,7 @@ fun SettingsScreen(
                 isHighlighted = !isBatteryUnrestricted,
                 modifier = Modifier
                     .animateItem(placementSpec = itemMotionSpec)
-                    .scrollItemFluidMotion(listState, 3)
+                    .scrollItemFluidMotion(listState, 4)
             ) {
                 Column(
                     modifier = Modifier.padding(14.dp),
@@ -939,7 +948,7 @@ fun SettingsScreen(
             LiquidGlassSurface(
                 modifier = Modifier
                     .animateItem(placementSpec = itemMotionSpec)
-                    .scrollItemFluidMotion(listState, 4)
+                    .scrollItemFluidMotion(listState, 5)
             ) {
                 Column(modifier = Modifier.padding(14.dp)) {
                     Row(verticalAlignment = Alignment.CenterVertically) {
@@ -1090,7 +1099,7 @@ fun SettingsScreen(
             LiquidGlassSurface(
                 modifier = Modifier
                     .animateItem(placementSpec = itemMotionSpec)
-                    .scrollItemFluidMotion(listState, 5)
+                    .scrollItemFluidMotion(listState, 6)
             ) {
                 Column(
                     modifier = Modifier.padding(14.dp),
@@ -1107,6 +1116,79 @@ fun SettingsScreen(
                         onCheckedChange = onToggleVisualizer,
                         tag = "settings_visualizer_switch"
                     )
+
+                    // Animation Limit (Full / Lite / Off + Android system reduced-motion indicator)
+                    val isSiAnim = prefs.appLanguage == AppLanguage.SINHALA
+                    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(8.dp)
+                        ) {
+                            Icon(
+                                imageVector = Icons.Default.Speed,
+                                contentDescription = null,
+                                tint = neon.secondary,
+                                modifier = Modifier.size(20.dp)
+                            )
+                            Column(modifier = Modifier.weight(1f)) {
+                                Text(
+                                    text = if (isSiAnim) "Animation Limit" else "Animation Limit",
+                                    color = glass.textPrimary,
+                                    fontSize = 14.sp,
+                                    fontWeight = FontWeight.Medium
+                                )
+                                Text(
+                                    text = if (animationPolicy.systemReducedMotion) {
+                                        if (isSiAnim) "System reduced motion active (Off)" else "System reduced motion active (Off)"
+                                    } else {
+                                        if (isSiAnim) prefs.animationLimitMode.subtitleSi else prefs.animationLimitMode.subtitleEn
+                                    },
+                                    color = if (animationPolicy.systemReducedMotion) BufferingAmber else glass.textSecondary,
+                                    fontSize = 11.sp
+                                )
+                            }
+                        }
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.spacedBy(8.dp)
+                        ) {
+                            AnimationLimitMode.entries.forEach { mode ->
+                                val selected = prefs.animationLimitMode == mode
+                                val chipIx = remember { MutableInteractionSource() }
+                                FilterChip(
+                                    selected = selected,
+                                    onClick = { onSelectAnimationLimitMode(mode) },
+                                    interactionSource = chipIx,
+                                    label = {
+                                        Text(
+                                            text = if (isSiAnim) mode.titleSi else mode.titleEn,
+                                            fontSize = 12.sp,
+                                            fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
+                                            maxLines = 1
+                                        )
+                                    },
+                                    colors = FilterChipDefaults.filterChipColors(
+                                        containerColor = glass.chipContainer,
+                                        labelColor = glass.textSecondary,
+                                        selectedContainerColor = neon.primary.copy(alpha = if (glass.isAmoled) 0.16f else 0.24f),
+                                        selectedLabelColor = glass.textPrimary
+                                    ),
+                                    border = FilterChipDefaults.filterChipBorder(
+                                        enabled = true,
+                                        selected = selected,
+                                        borderColor = glass.rimSoft,
+                                        selectedBorderColor = neon.primary
+                                    ),
+                                    shape = CircleShape,
+                                    modifier = Modifier
+                                        .weight(1f)
+                                        .defaultMinSize(minHeight = 48.dp)
+                                        .bouncePressScale(chipIx, 0.93f)
+                                        .testTag("settings_anim_limit_${mode.name.lowercase()}")
+                                )
+                            }
+                        }
+                    }
 
                     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                         Row(
@@ -1151,7 +1233,7 @@ fun SettingsScreen(
             LiquidGlassSurface(
                 modifier = Modifier
                     .animateItem(placementSpec = itemMotionSpec)
-                    .scrollItemFluidMotion(listState, 6)
+                    .scrollItemFluidMotion(listState, 7)
             ) {
                 Column(modifier = Modifier.padding(14.dp)) {
                     LiquidGlassSectionHeader(title = "Channels & Tools")
@@ -1288,7 +1370,7 @@ fun SettingsScreen(
                 onClick = onOpenMediaFolders,
                 modifier = Modifier
                     .animateItem(placementSpec = itemMotionSpec)
-                    .scrollItemFluidMotion(listState, 7)
+                    .scrollItemFluidMotion(listState, 8)
                     .testTag("settings_media_folders_button")
             ) {
                 Row(
@@ -1333,7 +1415,7 @@ fun SettingsScreen(
             LiquidGlassSurface(
                 modifier = Modifier
                     .animateItem(placementSpec = itemMotionSpec)
-                    .scrollItemFluidMotion(listState, 8)
+                    .scrollItemFluidMotion(listState, 9)
             ) {
                 Row(
                     modifier = Modifier
@@ -1369,7 +1451,7 @@ fun SettingsScreen(
                 shape = RoundedCornerShape(18.dp),
                 modifier = Modifier
                     .animateItem(placementSpec = itemMotionSpec)
-                    .scrollItemFluidMotion(listState, 9)
+                    .scrollItemFluidMotion(listState, 10)
                     .testTag("settings_open_help_button")
             ) {
                 Row(

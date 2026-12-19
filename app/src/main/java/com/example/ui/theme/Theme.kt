@@ -48,6 +48,7 @@ fun HelaWaveTheme(
     preset: NeonThemePreset = NeonThemePreset.CYAN_PURPLE,
     language: AppLanguage = AppLanguage.ENGLISH,
     lowDataMode: Boolean = false,
+    animationPolicy: AnimationPolicy = AnimationPolicy.Full,
     content: @Composable () -> Unit
 ) {
     val systemDark = isSystemInDarkTheme()
@@ -80,9 +81,22 @@ fun HelaWaveTheme(
         else -> Color(preset.surfaceTintHex)
     }
 
-    val primary by animateColorAsState(targetValue = targetPrimary, animationSpec = tween(240), label = "accentPrimary")
-    val secondary by animateColorAsState(targetValue = targetSecondary, animationSpec = tween(240), label = "accentSecondary")
-    val surfaceTint by animateColorAsState(targetValue = targetTint, animationSpec = tween(240), label = "accentSurfaceTint")
+    val primary: Color
+    val secondary: Color
+    val surfaceTint: Color
+    if (animationPolicy.useAnimatedTransitions) {
+        val animDuration = if (animationPolicy.useSpringPhysics) 220 else 110
+        val p by animateColorAsState(targetValue = targetPrimary, animationSpec = tween(animDuration), label = "accentPrimary")
+        val s by animateColorAsState(targetValue = targetSecondary, animationSpec = tween(animDuration), label = "accentSecondary")
+        val t by animateColorAsState(targetValue = targetTint, animationSpec = tween(animDuration), label = "accentSurfaceTint")
+        primary = p
+        secondary = s
+        surfaceTint = t
+    } else {
+        primary = targetPrimary
+        secondary = targetSecondary
+        surfaceTint = targetTint
+    }
 
     val colorScheme = if (effectiveMode == AppThemeMode.LIGHT) {
         lightColorScheme(
@@ -143,7 +157,8 @@ fun HelaWaveTheme(
         LocalGlassColors provides glassColors,
         LocalAppThemeMode provides effectiveMode,
         LocalAppStrings provides appStrings,
-        LocalLowDataMode provides lowDataMode
+        LocalLowDataMode provides lowDataMode,
+        LocalAnimationPolicy provides animationPolicy
     ) {
         MaterialTheme(
             colorScheme = colorScheme,

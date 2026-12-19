@@ -488,6 +488,7 @@ class RadioRepository(
     }
 
     suspend fun setAppThemeMode(mode: AppThemeMode) = prefs.setAppThemeMode(mode)
+    suspend fun setAnimationLimitMode(mode: com.example.data.model.AnimationLimitMode) = prefs.setAnimationLimitMode(mode)
     suspend fun setSelectedMediaFolders(folders: Set<String>) = prefs.setSelectedMediaFolders(folders)
     suspend fun setNeonTheme(preset: NeonThemePreset) = prefs.setNeonTheme(preset)
     suspend fun setEqEnabled(enabled: Boolean) = prefs.setEqEnabled(enabled)
