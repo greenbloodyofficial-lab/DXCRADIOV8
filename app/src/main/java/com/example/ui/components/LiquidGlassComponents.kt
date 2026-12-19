@@ -73,9 +73,9 @@ import com.example.ui.theme.GlassRimSoft
 import com.example.ui.theme.JetBrainsMonoFamily
 import com.example.ui.theme.LiveRed
 import com.example.ui.theme.LocalAppStrings
+import com.example.ui.theme.LocalGlassColors
+import com.example.ui.theme.LocalLowDataMode
 import com.example.ui.theme.LocalNeonPalette
-import com.example.ui.theme.TextPrimary
-import com.example.ui.theme.TextSecondary
 import kotlin.math.abs
 
 /**
@@ -100,6 +100,7 @@ fun Modifier.bouncePressScale(
         animationSpec = tween(durationMillis = 120, easing = FastOutSlowInEasing),
         label = "glassTapSheen"
     )
+    val glass = LocalGlassColors.current
     this
         .graphicsLayer {
             scaleX = scale
@@ -108,7 +109,7 @@ fun Modifier.bouncePressScale(
         .drawWithContent {
             drawContent()
             if (pressAlpha > 0.005f) {
-                drawRect(color = Color.White.copy(alpha = pressAlpha))
+                drawRect(color = glass.pressFlashColor.copy(alpha = pressAlpha))
             }
         }
 }
@@ -205,6 +206,7 @@ fun LiquidGlassSurface(
     content: @Composable BoxScope.() -> Unit
 ) {
     val neon = LocalNeonPalette.current
+    val glass = LocalGlassColors.current
     val interactionSource = remember { MutableInteractionSource() }
     val isPressed by interactionSource.collectIsPressedAsState()
 
@@ -225,35 +227,51 @@ fun LiquidGlassSurface(
 
     val borderTop by animateColorAsState(
         targetValue = when {
-            isPressed && onClick != null -> Color.White.copy(alpha = 0.55f)
-            isHighlighted -> neon.primary.copy(alpha = 0.62f)
-            isFrostedDock -> Color.White.copy(alpha = 0.28f)
-            else -> GlassRimBright
+            glass.isAmoled && isPressed && onClick != null -> Color.White
+            glass.isAmoled && isHighlighted -> Color.White
+            glass.isAmoled -> glass.rimBright
+            isPressed && onClick != null -> glass.pressFlashColor.copy(alpha = 0.55f)
+            isHighlighted -> neon.primary.copy(alpha = glass.accentBorderAlpha)
+            isFrostedDock -> glass.rimBright
+            else -> glass.rimBright
         },
         animationSpec = tween(180),
         label = "glassBorderColor"
     )
 
-    val fillBrush = remember(isFrostedDock, isHighlighted) {
+    val fillBrush = remember(glass, isFrostedDock, isHighlighted) {
         when {
+            glass.isAmoled && isFrostedDock -> Brush.verticalGradient(
+                colors = listOf(glass.dockTop, glass.dockBottom)
+            )
+            glass.isAmoled -> Brush.verticalGradient(
+                colors = listOf(Color.Black, Color.Black)
+            )
             isFrostedDock -> Brush.verticalGradient(
-                colors = listOf(DockFrostTop, DockFrostBottom)
+                colors = listOf(glass.dockTop, glass.dockBottom)
             )
             isHighlighted -> Brush.verticalGradient(
-                colors = listOf(GlassBaseHigh, GlassBaseMedium)
+                colors = listOf(glass.cardHighlightTop, glass.cardHighlightBottom)
             )
             else -> Brush.verticalGradient(
-                colors = listOf(GlassBaseMedium, GlassBaseLow)
+                colors = listOf(glass.cardTop, glass.cardBottom)
             )
         }
     }
 
-    val borderBrush = Brush.verticalGradient(
-        colors = listOf(
-            borderTop,
-            if (isHighlighted) neon.primary.copy(alpha = 0.18f) else GlassRimSoft
-        )
-    )
+    val borderBottom = when {
+        glass.isAmoled && isHighlighted -> Color.White.copy(alpha = 0.85f)
+        glass.isAmoled -> glass.rimSoft
+        isHighlighted -> neon.primary.copy(alpha = 0.22f)
+        else -> glass.rimSoft
+    }
+
+    val borderBrush = Brush.verticalGradient(colors = listOf(borderTop, borderBottom))
+    val borderWidth = if (glass.isAmoled) {
+        if (isHighlighted || isFrostedDock) 1.15.dp else 0.9.dp
+    } else {
+        if (isHighlighted || isFrostedDock) 0.9.dp else glass.strokeWidthDp.dp
+    }
 
     val baseModifier = modifier
         .graphicsLayer {
@@ -265,14 +283,11 @@ fun LiquidGlassSurface(
         .drawWithContent {
             drawContent()
             if (pressFlash > 0.005f) {
-                drawRect(color = Color.White.copy(alpha = pressFlash))
+                drawRect(color = glass.pressFlashColor.copy(alpha = pressFlash))
             }
         }
         .border(
-            border = BorderStroke(
-                width = if (isHighlighted || isFrostedDock) 0.85.dp else 0.65.dp,
-                brush = borderBrush
-            ),
+            border = BorderStroke(width = borderWidth, brush = borderBrush),
             shape = shape
         )
         .let { m ->
@@ -280,7 +295,7 @@ fun LiquidGlassSurface(
                 m.clickable(
                     interactionSource = interactionSource,
                     indication = androidx.compose.material3.ripple(
-                        color = Color.White.copy(alpha = 0.28f)
+                        color = glass.pressFlashColor.copy(alpha = 0.26f)
                     ),
                     onClick = onClick
                 )
@@ -291,8 +306,8 @@ fun LiquidGlassSurface(
 }
 
 /**
- * Pure True AMOLED Black background — zero idle GPU animation or heavy gradient overdraw.
- * Ultra-lightweight and battery friendly on Snapdragon 690 and entry-level devices alike.
+ * Ultra-lightweight static background canvas matched to Light, Dark, or pure AMOLED Black.
+ * Zero idle GPU animation or gradient overdraw for entry-level smoothness.
  */
 @Composable
 fun AmoledLiquidBackground(
@@ -300,10 +315,11 @@ fun AmoledLiquidBackground(
     isPlaying: Boolean = false,
     content: @Composable BoxScope.() -> Unit
 ) {
+    val glass = LocalGlassColors.current
     Box(
         modifier = modifier
             .fillMaxSize()
-            .background(AmoledBlack),
+            .background(glass.background),
         content = content
     )
 }
@@ -328,25 +344,33 @@ fun StationArtwork(
     modifier: Modifier = Modifier
 ) {
     val neon = LocalNeonPalette.current
+    val glass = LocalGlassColors.current
+    val lowDataMode = LocalLowDataMode.current
     val fallbackRes = when (station?.category) {
         StationCategory.BUDDHIST -> R.drawable.img_buddhist_cover
         else -> R.drawable.img_sinhala_fm_cover
     }
 
     val shape = if (rotateWhenPlaying) CircleShape else RoundedCornerShape(12.dp)
-    val tintColor = if (station != null) {
+    val tintColor = if (glass.isAmoled) {
+        Color.White
+    } else if (station != null) {
         stationAccentPalette[abs(station.id.hashCode()) % stationAccentPalette.size]
     } else {
         neon.primary
     }
 
     val context = LocalContext.current
-    val artUrl = station?.artworkUrl
-    val painter = if (!artUrl.isNullOrBlank()) {
+    val rawArtUrl = station?.artworkUrl
+    // When Data Saver is ON, block remote HTTP/HTTPS artwork fetches to save every byte!
+    val allowedArtUrl = rawArtUrl?.takeIf { url ->
+        !lowDataMode || (!url.startsWith("http://", true) && !url.startsWith("https://", true))
+    }
+    val painter = if (!allowedArtUrl.isNullOrBlank()) {
         rememberAsyncImagePainter(
             model = ImageRequest.Builder(context)
-                .data(artUrl)
-                .crossfade(180)
+                .data(allowedArtUrl)
+                .crossfade(160)
                 .build()
         )
     } else {
@@ -358,10 +382,10 @@ fun StationArtwork(
         modifier = modifier
             .size(size)
             .clip(shape)
-            .background(Color(0xFF141418))
+            .background(if (glass.isAmoled) Color.Black else glass.cardTop)
             .border(
-                width = if (isPlaying) 1.3.dp else 0.7.dp,
-                color = if (isPlaying) neon.primary.copy(alpha = 0.85f) else GlassRimBright,
+                width = if (isPlaying) 1.3.dp else 0.75.dp,
+                color = if (isPlaying) neon.primary.copy(alpha = 0.90f) else glass.rimBright,
                 shape = shape
             ),
         contentAlignment = Alignment.Center
@@ -370,6 +394,7 @@ fun StationArtwork(
             painter = painterResource(id = fallbackRes),
             contentDescription = station?.nameSinhala ?: "DXCRADIO",
             contentScale = ContentScale.Crop,
+            alpha = if (glass.isAmoled) 0.55f else 1f,
             modifier = Modifier.fillMaxSize()
         )
 
@@ -377,7 +402,7 @@ fun StationArtwork(
             Box(
                 modifier = Modifier
                     .fillMaxSize()
-                    .background(Color.Black.copy(alpha = 0.36f)),
+                    .background(Color.Black.copy(alpha = if (glass.isAmoled) 0.56f else 0.36f)),
                 contentAlignment = Alignment.Center
             ) {
                 val initials = station.nameSinhala
@@ -390,12 +415,12 @@ fun StationArtwork(
                 if (size >= 38.dp) {
                     Surface(
                         shape = CircleShape,
-                        color = Color.Black.copy(alpha = 0.62f),
-                        border = BorderStroke(0.75.dp, tintColor.copy(alpha = 0.72f))
+                        color = Color.Black.copy(alpha = 0.68f),
+                        border = BorderStroke(0.8.dp, tintColor.copy(alpha = 0.80f))
                     ) {
                         Text(
                             text = initials,
-                            color = TextPrimary,
+                            color = Color.White,
                             fontFamily = JetBrainsMonoFamily,
                             fontSize = when {
                                 size >= 70.dp -> 15.sp
@@ -432,6 +457,7 @@ fun NeonAudioVisualizer(
     modifier: Modifier = Modifier
 ) {
     val neon = LocalNeonPalette.current
+    val glass = LocalGlassColors.current
 
     Canvas(modifier = modifier) {
         val count = bars.size.coerceAtLeast(12)
@@ -449,7 +475,11 @@ fun NeonAudioVisualizer(
             val barHeight = (size.height * rawLevel).coerceAtLeast(5f)
             val x = i * (barWidth + spacing)
             val y = centerY - barHeight / 2f
-            val color = if (isPlaying) neon.primary.copy(alpha = 0.88f) else Color.White.copy(alpha = 0.24f)
+            val color = if (isPlaying) {
+                neon.primary.copy(alpha = 0.90f)
+            } else {
+                glass.textMuted.copy(alpha = 0.35f)
+            }
 
             drawRoundRect(
                 color = color,
@@ -461,9 +491,6 @@ fun NeonAudioVisualizer(
     }
 }
 
-/**
- * Minimal iOS-style status pill — no flashing infinite loop.
- */
 @Composable
 fun LiveBadgePill(
     isLive: Boolean,
@@ -472,6 +499,7 @@ fun LiveBadgePill(
     modifier: Modifier = Modifier
 ) {
     val neon = LocalNeonPalette.current
+    val glass = LocalGlassColors.current
     val strings = LocalAppStrings.current
 
     val label = when {
@@ -482,16 +510,17 @@ fun LiveBadgePill(
     }
 
     val dotColor = when {
+        glass.isAmoled && (isRecording || isLive) -> Color.White
         isRecording || isLive -> LiveRed
         isBuffering -> neon.secondary
-        else -> TextSecondary
+        else -> glass.textSecondary
     }
 
     Surface(
         modifier = modifier,
         shape = CircleShape,
-        color = Color(0x1EFFFFFF),
-        border = BorderStroke(0.65.dp, GlassRimSoft)
+        color = glass.chipContainer,
+        border = BorderStroke(if (glass.isAmoled) 0.9.dp else 0.65.dp, glass.rimSoft)
     ) {
         Row(
             modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp),
@@ -506,7 +535,7 @@ fun LiveBadgePill(
             Spacer(modifier = Modifier.width(5.dp))
             Text(
                 text = label,
-                color = TextPrimary,
+                color = glass.textPrimary,
                 fontFamily = JetBrainsMonoFamily,
                 fontSize = 9.5.sp,
                 fontWeight = FontWeight.SemiBold
@@ -522,6 +551,7 @@ fun LiquidGlassSectionHeader(
     trailing: (@Composable () -> Unit)? = null,
     modifier: Modifier = Modifier
 ) {
+    val glass = LocalGlassColors.current
     Row(
         modifier = modifier.fillMaxWidth(),
         horizontalArrangement = Arrangement.SpaceBetween,
@@ -530,7 +560,7 @@ fun LiquidGlassSectionHeader(
         Column(modifier = Modifier.weight(1f)) {
             Text(
                 text = title,
-                color = TextPrimary,
+                color = glass.textPrimary,
                 fontSize = 15.5.sp,
                 fontWeight = FontWeight.SemiBold
             )
@@ -538,7 +568,7 @@ fun LiquidGlassSectionHeader(
                 Spacer(modifier = Modifier.height(1.dp))
                 Text(
                     text = subtitle,
-                    color = TextSecondary,
+                    color = glass.textSecondary,
                     fontSize = 11.5.sp
                 )
             }
@@ -549,9 +579,6 @@ fun LiquidGlassSectionHeader(
     }
 }
 
-/**
- * Clean minimal glass halo ring around Full Player artwork (no heavy radial blur).
- */
 @Composable
 fun PulsingHaloRing(
     audioEnergy: Float,
@@ -559,13 +586,14 @@ fun PulsingHaloRing(
     modifier: Modifier = Modifier
 ) {
     val neon = LocalNeonPalette.current
+    val glass = LocalGlassColors.current
     Canvas(modifier = modifier) {
         val radius = size.minDimension / 2f
         val energy = if (isPlaying) audioEnergy.coerceIn(0.08f, 1f) else 0f
         drawCircle(
-            color = if (isPlaying) neon.primary.copy(alpha = 0.28f + 0.35f * energy) else GlassRimSoft,
+            color = if (isPlaying) neon.primary.copy(alpha = 0.28f + 0.35f * energy) else glass.rimSoft,
             radius = radius * (0.80f + 0.06f * energy),
-            style = Stroke(width = if (isPlaying) 1.6.dp.toPx() else 0.8.dp.toPx())
+            style = Stroke(width = if (isPlaying) 1.6.dp.toPx() else 0.85.dp.toPx())
         )
     }
 }

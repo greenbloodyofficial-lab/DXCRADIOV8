@@ -31,6 +31,8 @@ data class ClipPlaybackState(
     val isPlaying: Boolean = false,
     val positionMs: Long = 0L,
     val durationMs: Long = 0L,
+    val isShuffleEnabled: Boolean = false,
+    val repeatOne: Boolean = false,
     val errorMessage: String? = null
 )
 
@@ -77,7 +79,10 @@ class ClipPlayerManager(private val context: Context) {
                                 errorMessage = null
                             )
                         } else if (playbackState == Player.STATE_ENDED) {
-                            if (_state.value.isLocalTrack && localPlaylist.size > 1) {
+                            if (_state.value.isLocalTrack && _state.value.repeatOne) {
+                                exo.seekTo(0L)
+                                exo.play()
+                            } else if (_state.value.isLocalTrack && localPlaylist.size > 1) {
                                 playNextLocalTrack()
                             } else {
                                 _state.value = _state.value.copy(
@@ -134,6 +139,8 @@ class ClipPlayerManager(private val context: Context) {
         val exo = getOrCreatePlayer()
         val uri = Uri.parse(track.contentUri)
 
+        val prevShuffle = _state.value.isShuffleEnabled
+        val prevRepeat = _state.value.repeatOne
         _state.value = ClipPlaybackState(
             activeClipId = null,
             activeTrackId = track.id,
@@ -142,7 +149,9 @@ class ClipPlayerManager(private val context: Context) {
             stationName = track.artist,
             isPlaying = false,
             positionMs = 0L,
-            durationMs = track.durationMs.coerceAtLeast(0L)
+            durationMs = track.durationMs.coerceAtLeast(0L),
+            isShuffleEnabled = prevShuffle,
+            repeatOne = prevRepeat
         )
 
         exo.setMediaItem(MediaItem.fromUri(uri))
@@ -150,11 +159,23 @@ class ClipPlayerManager(private val context: Context) {
         exo.play()
     }
 
+    fun toggleShuffle() {
+        _state.value = _state.value.copy(isShuffleEnabled = !_state.value.isShuffleEnabled)
+    }
+
+    fun toggleRepeatOne() {
+        _state.value = _state.value.copy(repeatOne = !_state.value.repeatOne)
+    }
+
     fun playNextLocalTrack() {
         val currentId = _state.value.activeTrackId ?: return
         if (localPlaylist.isEmpty()) return
-        val idx = localPlaylist.indexOfFirst { it.id == currentId }
-        val next = localPlaylist[(idx + 1).mod(localPlaylist.size)]
+        val next = if (_state.value.isShuffleEnabled && localPlaylist.size > 1) {
+            localPlaylist.filter { it.id != currentId }.random()
+        } else {
+            val idx = localPlaylist.indexOfFirst { it.id == currentId }
+            localPlaylist[(idx + 1).mod(localPlaylist.size)]
+        }
         playLocalTrack(next, localPlaylist)
     }
 

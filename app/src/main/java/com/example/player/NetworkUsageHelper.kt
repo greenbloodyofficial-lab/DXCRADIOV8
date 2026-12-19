@@ -22,12 +22,8 @@ object NetworkUsageHelper {
     }
 
     fun formatBytes(bytes: Long): String {
-        if (bytes < 1024L) return "$bytes B"
-        val kb = bytes / 1024.0
-        if (kb < 1024.0) return String.format("%.1f KB", kb)
-        val mb = kb / 1024.0
-        if (mb < 1024.0) return String.format("%.2f MB", mb)
-        val gb = mb / 1024.0
-        return String.format("%.2f GB", gb)
+        val safeBytes = bytes.coerceAtLeast(0L)
+        val mb = safeBytes / (1024.0 * 1024.0)
+        return String.format(java.util.Locale.US, "%.2f MB", mb)
     }
 }

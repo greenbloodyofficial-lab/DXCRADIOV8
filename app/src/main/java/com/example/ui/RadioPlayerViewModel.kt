@@ -19,9 +19,11 @@ import com.example.alarm.RadioAlarmScheduler
 import com.example.alarm.ScheduledRecordingScheduler
 import com.example.data.local.UserAudioPreferences
 import com.example.data.model.AppLanguage
+import com.example.data.model.AppThemeMode
 import com.example.data.model.DhammaProgramSlot
 import com.example.data.model.EqualizerPreset
 import com.example.data.model.LocalAudioTrackEntity
+import com.example.data.model.MediaFolderInfo
 import com.example.data.model.NeonThemePreset
 import com.example.data.model.PlaybackStatus
 import com.example.data.model.RadioAlarmEntity
@@ -32,6 +34,7 @@ import com.example.data.model.StationEntity
 import com.example.data.model.StationLayoutMode
 import com.example.player.ClipPlaybackState
 import com.example.player.LivePlaybackSnapshot
+import com.example.player.LocalMediaScanner
 import com.example.player.PlaybackStateBus
 import com.example.player.RadioPlaybackService
 import com.google.common.util.concurrent.ListenableFuture
@@ -40,6 +43,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -66,6 +70,8 @@ data class RadioMainUiState(
     val scheduledRecordings: List<ScheduledRecordingEntity> = emptyList(),
     val recordings: List<RecordedClipEntity> = emptyList(),
     val localTracks: List<LocalAudioTrackEntity> = emptyList(),
+    val mediaFolders: List<MediaFolderInfo> = emptyList(),
+    val hasAudioPermission: Boolean = false,
     val preferences: UserAudioPreferences = UserAudioPreferences(),
     val playback: LivePlaybackSnapshot = LivePlaybackSnapshot(),
     val clipPlayback: ClipPlaybackState = ClipPlaybackState(),
@@ -89,6 +95,9 @@ class RadioPlayerViewModel(application: Application) : AndroidViewModel(applicat
     private val _searchQuery = MutableStateFlow("")
     private val _isSyncing = MutableStateFlow(false)
     private val _toastMessage = MutableStateFlow<String?>(null)
+    private val _mediaFolders = MutableStateFlow<List<MediaFolderInfo>>(emptyList())
+    private val _folderTracks = MutableStateFlow<List<LocalAudioTrackEntity>>(emptyList())
+    private val _hasAudioPermission = MutableStateFlow(LocalMediaScanner.hasAudioPermission(application))
 
     private var controllerFuture: ListenableFuture<MediaController>? = null
     private var mediaController: MediaController? = null
@@ -159,17 +168,31 @@ class RadioPlayerViewModel(application: Application) : AndroidViewModel(applicat
         ExtraCollections(alarms, schedRecs, recordings, tracks)
     }
 
+    private val mediaStateFlow = combine(
+        _mediaFolders,
+        _folderTracks,
+        _hasAudioPermission
+    ) { folders, fTracks, hasPerm ->
+        Triple(folders, fTracks, hasPerm)
+    }
+
     val uiState: StateFlow<RadioMainUiState> = combine(
         baseFlow,
         collectionsFlow,
         app.clipPlayerManager.state,
-        combine(_isSyncing, _toastMessage) { syncing, toast -> syncing to toast }
-    ) { base, collections, clipState, statusPair ->
+        combine(_isSyncing, _toastMessage) { syncing, toast -> syncing to toast },
+        mediaStateFlow
+    ) { base, collections, clipState, statusPair, mediaTriple ->
+        val (folders, fTracks, hasPerm) = mediaTriple
+        val mergedTracks = (fTracks + collections.localTracks)
+            .distinctBy { it.contentUri }
         base.copy(
             alarms = collections.alarms,
             scheduledRecordings = collections.scheduledRecordings,
             recordings = collections.recordings,
-            localTracks = collections.localTracks,
+            localTracks = mergedTracks,
+            mediaFolders = folders,
+            hasAudioPermission = hasPerm,
             clipPlayback = clipState,
             isSyncingDirectory = statusPair.first,
             toastMessage = statusPair.second
@@ -184,7 +207,18 @@ class RadioPlayerViewModel(application: Application) : AndroidViewModel(applicat
         connectMediaController()
         viewModelScope.launch {
             repository.ensureSeeded()
-            repository.syncSinhalaBuddhistDirectory()
+            val prefs = repository.preferencesFlow.first()
+            // Skip automatic background sync when Data Saver is active
+            if (!prefs.lowDataMode) {
+                repository.syncSinhalaBuddhistDirectory()
+            }
+            if (LocalMediaScanner.hasAudioPermission(app)) {
+                _hasAudioPermission.value = true
+                _mediaFolders.value = LocalMediaScanner.scanAudioFolders(app)
+                if (prefs.selectedMediaFolders.isNotEmpty()) {
+                    _folderTracks.value = LocalMediaScanner.scanTracksInFolders(app, prefs.selectedMediaFolders)
+                }
+            }
         }
     }
 
@@ -426,8 +460,7 @@ class RadioPlayerViewModel(application: Application) : AndroidViewModel(applicat
     fun toggleRecording() {
         val snap = uiState.value.playback
         if (snap.isRecording) {
-            app.streamRecorderManager.stopRecording()
-            _toastMessage.value = "Recording saved to Downloads/Radio"
+            stopRecording()
         } else {
             val station = snap.activeStation
             if (station == null) {
@@ -435,8 +468,23 @@ class RadioPlayerViewModel(application: Application) : AndroidViewModel(applicat
                 return
             }
             app.streamRecorderManager.startRecording(station)
-            _toastMessage.value = "Recording ${station.nameSinhala} to Downloads/Radio..."
+            _toastMessage.value = "Recording ${station.nameSinhala}..."
         }
+    }
+
+    fun pauseRecording() {
+        app.streamRecorderManager.pauseRecording()
+        _toastMessage.value = "Recording paused"
+    }
+
+    fun resumeRecording() {
+        app.streamRecorderManager.resumeRecording()
+        _toastMessage.value = "Recording resumed"
+    }
+
+    fun stopRecording() {
+        app.streamRecorderManager.stopRecording()
+        _toastMessage.value = "Recording saved to Downloads/Radio"
     }
 
     // Scheduled Auto-Recordings
@@ -595,13 +643,57 @@ class RadioPlayerViewModel(application: Application) : AndroidViewModel(applicat
         app.clipPlayerManager.playPreviousLocalTrack()
     }
 
+    fun toggleLocalShuffle() {
+        app.clipPlayerManager.toggleShuffle()
+    }
+
+    fun toggleLocalRepeatOne() {
+        app.clipPlayerManager.toggleRepeatOne()
+    }
+
+    fun refreshMediaFolders() {
+        viewModelScope.launch {
+            val granted = LocalMediaScanner.hasAudioPermission(app)
+            _hasAudioPermission.value = granted
+            if (!granted) {
+                _mediaFolders.value = emptyList()
+                return@launch
+            }
+            val folders = LocalMediaScanner.scanAudioFolders(app)
+            _mediaFolders.value = folders
+            val selected = repository.preferencesFlow.first().selectedMediaFolders
+            if (selected.isNotEmpty()) {
+                _folderTracks.value = LocalMediaScanner.scanTracksInFolders(app, selected)
+            }
+        }
+    }
+
+    fun saveSelectedMediaFolders(selected: Set<String>) {
+        viewModelScope.launch {
+            repository.setSelectedMediaFolders(selected)
+            if (LocalMediaScanner.hasAudioPermission(app)) {
+                _hasAudioPermission.value = true
+                _folderTracks.value = LocalMediaScanner.scanTracksInFolders(app, selected)
+                val count = _folderTracks.value.size
+                _toastMessage.value = "Synced $count song(s) from ${selected.size} folder(s)"
+            } else {
+                _toastMessage.value = "Allow audio permission to scan folders"
+            }
+        }
+    }
+
     fun deleteLocalTrack(track: LocalAudioTrackEntity) {
         viewModelScope.launch {
             if (uiState.value.clipPlayback.activeTrackId == track.id) {
                 app.clipPlayerManager.stopClip()
             }
-            repository.deleteLocalTrack(track.id)
-            _toastMessage.value = "Removed from local audio library"
+            if (track.id > 0) {
+                repository.deleteLocalTrack(track.id)
+                _toastMessage.value = "Removed from local audio library"
+            } else {
+                _folderTracks.value = _folderTracks.value.filterNot { it.contentUri == track.contentUri }
+                _toastMessage.value = "Hidden from Music list"
+            }
         }
     }
 
@@ -758,6 +850,13 @@ class RadioPlayerViewModel(application: Application) : AndroidViewModel(applicat
     }
 
     // Audio FX, Theme & Network Preferences
+    fun setAppThemeMode(mode: AppThemeMode) {
+        viewModelScope.launch {
+            repository.setAppThemeMode(mode)
+            _toastMessage.value = "Theme Mode: ${mode.titleEn}"
+        }
+    }
+
     fun setNeonTheme(preset: NeonThemePreset) {
         viewModelScope.launch { repository.setNeonTheme(preset) }
     }

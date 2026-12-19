@@ -44,6 +44,8 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.HelpOutline
+import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.BatteryChargingFull
 import androidx.compose.material.icons.filled.Bedtime
@@ -113,6 +115,7 @@ import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import com.example.R
 import com.example.data.model.AppLanguage
+import com.example.data.model.AppThemeMode
 import com.example.data.model.NeonThemePreset
 import com.example.data.model.StationLayoutMode
 import com.example.player.NetworkUsageHelper
@@ -123,19 +126,16 @@ import com.example.ui.components.StationLayoutSegmentedBar
 import com.example.ui.components.bouncePressScale
 import com.example.ui.components.scrollItemFluidMotion
 import com.example.ui.theme.BufferingAmber
-import com.example.ui.theme.GlassBaseLow
-import com.example.ui.theme.GlassRimSoft
 import com.example.ui.theme.JetBrainsMonoFamily
 import com.example.ui.theme.LocalAppStrings
+import com.example.ui.theme.LocalGlassColors
 import com.example.ui.theme.LocalNeonPalette
 import com.example.ui.theme.SuccessGreen
-import com.example.ui.theme.TextMuted
-import com.example.ui.theme.TextPrimary
-import com.example.ui.theme.TextSecondary
 
 @Composable
 fun SettingsScreen(
     uiState: RadioMainUiState,
+    onSelectThemeMode: (AppThemeMode) -> Unit,
     onSelectNeonTheme: (NeonThemePreset) -> Unit,
     onToggleVisualizer: (Boolean) -> Unit,
     onSelectLayoutMode: (StationLayoutMode) -> Unit,
@@ -153,10 +153,13 @@ fun SettingsScreen(
     onOpenEqualizer: () -> Unit,
     onOpenTimers: () -> Unit,
     onOpenDhammaSchedule: () -> Unit,
+    onOpenMediaFolders: () -> Unit,
+    onOpenHelp: () -> Unit,
     bottomContentPadding: Dp,
     modifier: Modifier = Modifier
 ) {
     val neon = LocalNeonPalette.current
+    val glass = LocalGlassColors.current
     val strings = LocalAppStrings.current
     val prefs = uiState.preferences
     val context = LocalContext.current
@@ -294,7 +297,7 @@ fun SettingsScreen(
             Text(
                 text = strings.settingsTitle,
                 style = MaterialTheme.typography.headlineMedium,
-                color = TextPrimary,
+                color = glass.textPrimary,
                 fontWeight = FontWeight.Bold,
                 modifier = Modifier
                     .animateItem(placementSpec = itemMotionSpec)
@@ -346,7 +349,7 @@ fun SettingsScreen(
                         Column(modifier = Modifier.weight(1f)) {
                             Text(
                                 text = "DXCRADIO",
-                                color = TextPrimary,
+                                color = glass.textPrimary,
                                 fontWeight = FontWeight.Bold,
                                 fontSize = 16.sp
                             )
@@ -358,7 +361,7 @@ fun SettingsScreen(
                             )
                             Text(
                                 text = "Sri Lanka Sinhala & Buddhist Live",
-                                color = TextSecondary,
+                                color = glass.textSecondary,
                                 fontFamily = JetBrainsMonoFamily,
                                 fontSize = 10.sp
                             )
@@ -390,7 +393,7 @@ fun SettingsScreen(
                             Spacer(modifier = Modifier.width(6.dp))
                             Text(
                                 text = "YouTube",
-                                color = TextPrimary,
+                                color = glass.textPrimary,
                                 fontWeight = FontWeight.Bold,
                                 fontSize = 12.sp
                             )
@@ -417,7 +420,7 @@ fun SettingsScreen(
                             Spacer(modifier = Modifier.width(6.dp))
                             Text(
                                 text = "Website",
-                                color = TextPrimary,
+                                color = glass.textPrimary,
                                 fontWeight = FontWeight.Bold,
                                 fontSize = 12.sp
                             )
@@ -426,7 +429,7 @@ fun SettingsScreen(
 
                     Text(
                         text = "@dxcflixstuio  •  dxcflixstudio.blogspot.com",
-                        color = TextMuted,
+                        color = glass.textMuted,
                         fontFamily = JetBrainsMonoFamily,
                         fontSize = 10.sp
                     )
@@ -474,17 +477,17 @@ fun SettingsScreen(
                                     )
                                 },
                                 colors = FilterChipDefaults.filterChipColors(
-                                    containerColor = GlassBaseLow,
-                                    labelColor = TextSecondary,
-                                    iconColor = TextSecondary,
-                                    selectedContainerColor = neon.primary.copy(alpha = 0.26f),
-                                    selectedLabelColor = TextPrimary,
+                                    containerColor = glass.chipContainer,
+                                    labelColor = glass.textSecondary,
+                                    iconColor = glass.textSecondary,
+                                    selectedContainerColor = neon.primary.copy(alpha = if (glass.isAmoled) 0.16f else 0.24f),
+                                    selectedLabelColor = glass.textPrimary,
                                     selectedLeadingIconColor = neon.primary
                                 ),
                                 border = FilterChipDefaults.filterChipBorder(
                                     enabled = true,
                                     selected = selected,
-                                    borderColor = GlassRimSoft,
+                                    borderColor = glass.rimSoft,
                                     selectedBorderColor = neon.primary
                                 ),
                                 shape = CircleShape,
@@ -517,7 +520,7 @@ fun SettingsScreen(
                             shape = CircleShape,
                             colors = ButtonDefaults.buttonColors(
                                 containerColor = neon.primary,
-                                contentColor = Color.Black
+                                contentColor = glass.onAccent
                             ),
                             modifier = Modifier
                                 .fillMaxWidth()
@@ -555,7 +558,7 @@ fun SettingsScreen(
                             Icon(Icons.Default.DataUsage, contentDescription = null, tint = neon.primary, modifier = Modifier.size(20.dp))
                             Spacer(modifier = Modifier.width(10.dp))
                             Column {
-                                Text("Streaming Data Counter", color = TextPrimary, fontSize = 13.sp, fontWeight = FontWeight.Medium)
+                                Text("Streaming Data Counter", color = glass.textPrimary, fontSize = 13.sp, fontWeight = FontWeight.Medium)
                                 Text(
                                     text = "Session: ${NetworkUsageHelper.formatBytes(uiState.playback.sessionDataBytes)} • Total: ${NetworkUsageHelper.formatBytes(prefs.totalDataBytesUsed)}",
                                     color = neon.primary,
@@ -578,7 +581,7 @@ fun SettingsScreen(
                         ) {
                             Icon(Icons.Default.RestartAlt, contentDescription = null, tint = neon.secondary, modifier = Modifier.size(15.dp))
                             Spacer(modifier = Modifier.width(4.dp))
-                            Text("Reset", color = TextPrimary, fontSize = 11.sp)
+                            Text("Reset", color = glass.textPrimary, fontSize = 11.sp)
                         }
                     }
 
@@ -593,7 +596,7 @@ fun SettingsScreen(
                             ) {
                                 Text(
                                     text = "Limit Progress",
-                                    color = TextSecondary,
+                                    color = glass.textSecondary,
                                     fontSize = 11.sp
                                 )
                                 Text(
@@ -607,7 +610,7 @@ fun SettingsScreen(
                             LinearProgressIndicator(
                                 progress = { fraction },
                                 color = if (fraction >= 0.9f) BufferingAmber else neon.primary,
-                                trackColor = Color.White.copy(alpha = 0.14f),
+                                trackColor = glass.sliderTrackInactive,
                                 modifier = Modifier
                                     .fillMaxWidth()
                                     .height(6.dp)
@@ -639,8 +642,8 @@ fun SettingsScreen(
                             modifier = Modifier
                                 .fillMaxWidth()
                                 .clip(RoundedCornerShape(16.dp))
-                                .background(Color.White.copy(alpha = 0.04f))
-                                .border(1.dp, GlassRimSoft, RoundedCornerShape(16.dp))
+                                .background(glass.chipContainer)
+                                .border(1.dp, glass.rimSoft, RoundedCornerShape(16.dp))
                                 .padding(10.dp),
                             verticalArrangement = Arrangement.spacedBy(8.dp)
                         ) {
@@ -660,12 +663,12 @@ fun SettingsScreen(
                                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
                                     shape = RoundedCornerShape(14.dp),
                                     colors = OutlinedTextFieldDefaults.colors(
-                                        focusedContainerColor = GlassBaseLow,
-                                        unfocusedContainerColor = GlassBaseLow,
+                                        focusedContainerColor = glass.chipContainer,
+                                        unfocusedContainerColor = glass.chipContainer,
                                         focusedBorderColor = neon.primary,
-                                        unfocusedBorderColor = GlassRimSoft,
-                                        focusedTextColor = TextPrimary,
-                                        unfocusedTextColor = TextPrimary,
+                                        unfocusedBorderColor = glass.rimSoft,
+                                        focusedTextColor = glass.textPrimary,
+                                        unfocusedTextColor = glass.textPrimary,
                                         cursorColor = neon.primary
                                     ),
                                     modifier = Modifier
@@ -685,15 +688,15 @@ fun SettingsScreen(
                                     interactionSource = mbInteraction,
                                     label = { Text("MB", fontWeight = FontWeight.Bold, fontSize = 12.sp) },
                                     colors = FilterChipDefaults.filterChipColors(
-                                        containerColor = GlassBaseLow,
-                                        labelColor = TextSecondary,
-                                        selectedContainerColor = neon.primary.copy(alpha = 0.28f),
-                                        selectedLabelColor = TextPrimary
+                                        containerColor = glass.chipContainer,
+                                        labelColor = glass.textSecondary,
+                                        selectedContainerColor = neon.primary.copy(alpha = if (glass.isAmoled) 0.16f else 0.24f),
+                                        selectedLabelColor = glass.textPrimary
                                     ),
                                     border = FilterChipDefaults.filterChipBorder(
                                         enabled = true,
                                         selected = limitUnitMb,
-                                        borderColor = GlassRimSoft,
+                                        borderColor = glass.rimSoft,
                                         selectedBorderColor = neon.primary
                                     ),
                                     shape = CircleShape,
@@ -715,15 +718,15 @@ fun SettingsScreen(
                                     interactionSource = gbInteraction,
                                     label = { Text("GB", fontWeight = FontWeight.Bold, fontSize = 12.sp) },
                                     colors = FilterChipDefaults.filterChipColors(
-                                        containerColor = GlassBaseLow,
-                                        labelColor = TextSecondary,
-                                        selectedContainerColor = neon.secondary.copy(alpha = 0.28f),
-                                        selectedLabelColor = TextPrimary
+                                        containerColor = glass.chipContainer,
+                                        labelColor = glass.textSecondary,
+                                        selectedContainerColor = neon.secondary.copy(alpha = if (glass.isAmoled) 0.16f else 0.24f),
+                                        selectedLabelColor = glass.textPrimary
                                     ),
                                     border = FilterChipDefaults.filterChipBorder(
                                         enabled = true,
                                         selected = !limitUnitMb,
-                                        borderColor = GlassRimSoft,
+                                        borderColor = glass.rimSoft,
                                         selectedBorderColor = neon.secondary
                                     ),
                                     shape = CircleShape,
@@ -758,14 +761,14 @@ fun SettingsScreen(
                                         },
                                         interactionSource = pInteraction,
                                         shape = CircleShape,
-                                        color = GlassBaseLow,
-                                        border = BorderStroke(1.dp, neon.primary.copy(alpha = 0.45f)),
+                                        color = glass.chipContainer,
+                                        border = BorderStroke(1.dp, neon.primary.copy(alpha = 0.55f)),
                                         modifier = Modifier
                                             .defaultMinSize(minHeight = 48.dp)
                                             .bouncePressScale(pInteraction, 0.92f)
                                     ) {
                                         Box(contentAlignment = Alignment.Center, modifier = Modifier.padding(horizontal = 12.dp)) {
-                                            Text(label, color = TextPrimary, fontSize = 11.sp, fontWeight = FontWeight.SemiBold)
+                                            Text(label, color = glass.textPrimary, fontSize = 11.sp, fontWeight = FontWeight.SemiBold)
                                         }
                                     }
                                 }
@@ -782,7 +785,7 @@ fun SettingsScreen(
                                 shape = CircleShape,
                                 colors = ButtonDefaults.buttonColors(
                                     containerColor = neon.primary,
-                                    contentColor = Color.Black
+                                    contentColor = glass.onAccent
                                 ),
                                 modifier = Modifier
                                     .fillMaxWidth()
@@ -802,8 +805,8 @@ fun SettingsScreen(
                     SettingsToggleRow(
                         icon = Icons.Default.DataSaverOn,
                         iconTint = SuccessGreen,
-                        title = "Low Data Mode",
-                        subtitle = "",
+                        title = "Data Saver (Max)",
+                        subtitle = if (prefs.lowDataMode) "Low bitrate • tight buffer • no remote art" else "",
                         checked = prefs.lowDataMode,
                         onCheckedChange = onSetLowDataMode,
                         tag = "settings_low_data_switch"
@@ -871,7 +874,7 @@ fun SettingsScreen(
                         shape = CircleShape,
                         colors = ButtonDefaults.buttonColors(
                             containerColor = if (isBatteryUnrestricted) neon.secondary else neon.primary,
-                            contentColor = Color.Black
+                            contentColor = glass.onAccent
                         ),
                         modifier = Modifier
                             .fillMaxWidth()
@@ -906,7 +909,7 @@ fun SettingsScreen(
                         ) {
                             Icon(Icons.Default.BatteryChargingFull, contentDescription = null, tint = neon.primary, modifier = Modifier.size(16.dp))
                             Spacer(modifier = Modifier.width(5.dp))
-                            Text("App Permissions", color = TextPrimary, fontSize = 11.sp)
+                            Text("App Permissions", color = glass.textPrimary, fontSize = 11.sp)
                         }
 
                         val notifInteraction = remember { MutableInteractionSource() }
@@ -923,15 +926,16 @@ fun SettingsScreen(
                         ) {
                             Icon(Icons.Default.NotificationsActive, contentDescription = null, tint = neon.secondary, modifier = Modifier.size(16.dp))
                             Spacer(modifier = Modifier.width(5.dp))
-                            Text("Notifications", color = TextPrimary, fontSize = 11.sp)
+                            Text("Notifications", color = glass.textPrimary, fontSize = 11.sp)
                         }
                     }
                 }
             }
         }
 
-        // 4: Neon Theme Selector
+        // 4: Theme Mode (System / Light / Dark / Full AMOLED) + Accent Sub-Themes
         item(key = "neon_theme_selector_card") {
+            val isSi = prefs.appLanguage == AppLanguage.SINHALA
             LiquidGlassSurface(
                 modifier = Modifier
                     .animateItem(placementSpec = itemMotionSpec)
@@ -947,14 +951,74 @@ fun SettingsScreen(
                         )
                         Spacer(modifier = Modifier.width(8.dp))
                         Text(
-                            text = "AMOLED Neon Color Theme",
-                            color = TextPrimary,
+                            text = if (isSi) "Theme Mode" else "Theme Mode",
+                            color = glass.textPrimary,
                             fontWeight = FontWeight.Bold,
                             fontSize = 15.sp
                         )
                     }
 
                     Spacer(modifier = Modifier.height(10.dp))
+
+                    // 4 Main Modes: System, Light, Dark, Full AMOLED
+                    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        AppThemeMode.entries.chunked(2).forEach { rowModes ->
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.spacedBy(8.dp)
+                            ) {
+                                rowModes.forEach { mode ->
+                                    val selected = prefs.appThemeMode == mode
+                                    LiquidGlassSurface(
+                                        isHighlighted = selected,
+                                        shape = RoundedCornerShape(16.dp),
+                                        onClick = { onSelectThemeMode(mode) },
+                                        modifier = Modifier
+                                            .weight(1f)
+                                            .testTag("theme_mode_${mode.name.lowercase()}")
+                                    ) {
+                                        Row(
+                                            modifier = Modifier
+                                                .fillMaxWidth()
+                                                .padding(horizontal = 12.dp, vertical = 12.dp),
+                                            verticalAlignment = Alignment.CenterVertically
+                                        ) {
+                                            Column(modifier = Modifier.weight(1f)) {
+                                                Text(
+                                                    text = if (isSi) mode.titleSi else mode.titleEn,
+                                                    color = if (selected) neon.primary else glass.textPrimary,
+                                                    fontWeight = FontWeight.Bold,
+                                                    fontSize = 13.sp
+                                                )
+                                                Text(
+                                                    text = if (isSi) mode.subtitleSi else mode.subtitleEn,
+                                                    color = glass.textMuted,
+                                                    fontSize = 10.sp
+                                                )
+                                            }
+                                            if (selected) {
+                                                Icon(
+                                                    imageVector = Icons.Default.CheckCircle,
+                                                    contentDescription = "Selected",
+                                                    tint = neon.primary,
+                                                    modifier = Modifier.size(18.dp)
+                                                )
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    }
+
+                    Spacer(modifier = Modifier.height(14.dp))
+                    Text(
+                        text = if (isSi) "අනු Accent Themes" else "Accent Sub-Themes",
+                        color = glass.textSecondary,
+                        fontWeight = FontWeight.SemiBold,
+                        fontSize = 12.sp
+                    )
+                    Spacer(modifier = Modifier.height(8.dp))
 
                     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                         NeonThemePreset.entries.forEach { preset ->
@@ -995,13 +1059,13 @@ fun SettingsScreen(
                                     Column(modifier = Modifier.weight(1f)) {
                                         Text(
                                             text = preset.title,
-                                            color = TextPrimary,
+                                            color = glass.textPrimary,
                                             fontWeight = FontWeight.SemiBold,
                                             fontSize = 14.sp
                                         )
                                         Text(
                                             text = preset.subtitle,
-                                            color = TextSecondary,
+                                            color = glass.textSecondary,
                                             fontSize = 11.sp
                                         )
                                     }
@@ -1050,7 +1114,7 @@ fun SettingsScreen(
                             horizontalArrangement = Arrangement.spacedBy(8.dp)
                         ) {
                             Icon(Icons.Default.GridView, contentDescription = null, tint = neon.secondary, modifier = Modifier.size(20.dp))
-                            Text(strings.layoutSectionTitle, color = TextPrimary, fontSize = 14.sp, fontWeight = FontWeight.Medium)
+                            Text(strings.layoutSectionTitle, color = glass.textPrimary, fontSize = 14.sp, fontWeight = FontWeight.Medium)
                         }
                         StationLayoutSegmentedBar(
                             currentMode = prefs.stationLayoutMode,
@@ -1103,7 +1167,7 @@ fun SettingsScreen(
                             interactionSource = syncInteraction,
                             colors = ButtonDefaults.buttonColors(
                                 containerColor = neon.primary,
-                                contentColor = Color.Black
+                                contentColor = glass.onAccent
                             ),
                             shape = CircleShape,
                             modifier = Modifier
@@ -1144,7 +1208,7 @@ fun SettingsScreen(
                                 modifier = Modifier.size(17.dp)
                             )
                             Spacer(modifier = Modifier.width(6.dp))
-                            Text("Add URL", color = TextPrimary, fontSize = 12.sp)
+                            Text("Add URL", color = glass.textPrimary, fontSize = 12.sp)
                         }
                     }
 
@@ -1168,7 +1232,7 @@ fun SettingsScreen(
                         ) {
                             Icon(Icons.Default.Equalizer, contentDescription = null, tint = neon.primary, modifier = Modifier.size(17.dp))
                             Spacer(modifier = Modifier.width(6.dp))
-                            Text("Equalizer FX", color = TextPrimary, fontSize = 12.sp)
+                            Text("Equalizer FX", color = glass.textPrimary, fontSize = 12.sp)
                         }
 
                         val poyaInteraction = remember { MutableInteractionSource() }
@@ -1185,7 +1249,7 @@ fun SettingsScreen(
                         ) {
                             Icon(Icons.Default.Brightness3, contentDescription = null, tint = Color(0xFFFFD60A), modifier = Modifier.size(17.dp))
                             Spacer(modifier = Modifier.width(6.dp))
-                            Text("Poya Schedule", color = TextPrimary, fontSize = 12.sp)
+                            Text("Poya Schedule", color = glass.textPrimary, fontSize = 12.sp)
                         }
                     }
 
@@ -1209,19 +1273,67 @@ fun SettingsScreen(
                         ) {
                             Icon(Icons.Default.Bedtime, contentDescription = null, tint = neon.secondary, modifier = Modifier.size(17.dp))
                             Spacer(modifier = Modifier.width(6.dp))
-                            Text("Timers & Local Audio", color = TextPrimary, fontSize = 12.sp)
+                            Text("Timers & Local Audio", color = glass.textPrimary, fontSize = 12.sp)
                         }
                     }
                 }
             }
         }
 
-        // 7: Storage Info
+        // 7: Media Access Folders (VLC-style in-app multi-folder selector)
+        item(key = "media_access_folders_card") {
+            val isSi = prefs.appLanguage == AppLanguage.SINHALA
+            LiquidGlassSurface(
+                isHighlighted = prefs.selectedMediaFolders.isNotEmpty(),
+                onClick = onOpenMediaFolders,
+                modifier = Modifier
+                    .animateItem(placementSpec = itemMotionSpec)
+                    .scrollItemFluidMotion(listState, 7)
+                    .testTag("settings_media_folders_button")
+            ) {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(14.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Icon(
+                        imageVector = Icons.Default.FolderOpen,
+                        contentDescription = null,
+                        tint = neon.primary,
+                        modifier = Modifier.size(22.dp)
+                    )
+                    Spacer(modifier = Modifier.width(12.dp))
+                    Column(modifier = Modifier.weight(1f)) {
+                        Text(
+                            text = if (isSi) "Media Access Folders" else "Media Access Folders",
+                            color = glass.textPrimary,
+                            fontWeight = FontWeight.SemiBold,
+                            fontSize = 14.sp
+                        )
+                        Text(
+                            text = "${prefs.selectedMediaFolders.size} folder(s) • ${uiState.localTracks.size} song(s)",
+                            color = glass.textSecondary,
+                            fontFamily = JetBrainsMonoFamily,
+                            fontSize = 11.sp
+                        )
+                    }
+                    Icon(
+                        imageVector = Icons.AutoMirrored.Filled.KeyboardArrowRight,
+                        contentDescription = "Open Media Folders",
+                        tint = glass.textSecondary,
+                        modifier = Modifier.size(22.dp)
+                    )
+                }
+            }
+        }
+
+        // 8: Storage Info
         item(key = "storage_info_card") {
             LiquidGlassSurface(
                 modifier = Modifier
                     .animateItem(placementSpec = itemMotionSpec)
-                    .scrollItemFluidMotion(listState, 7)
+                    .scrollItemFluidMotion(listState, 8)
             ) {
                 Row(
                     modifier = Modifier
@@ -1237,14 +1349,55 @@ fun SettingsScreen(
                     )
                     Spacer(modifier = Modifier.width(10.dp))
                     Column {
-                        Text("Recordings Folder", color = TextPrimary, fontWeight = FontWeight.SemiBold, fontSize = 13.sp)
+                        Text("Recordings Folder", color = glass.textPrimary, fontWeight = FontWeight.SemiBold, fontSize = 13.sp)
                         Text(
                             text = "Downloads/Radio (${uiState.recordings.size} saved clips)",
-                            color = TextSecondary,
+                            color = glass.textSecondary,
                             fontFamily = JetBrainsMonoFamily,
                             fontSize = 11.sp
                         )
                     }
+                }
+            }
+        }
+
+        // 9: Help (intentionally placed at the very bottom of Settings!)
+        item(key = "settings_help_footer") {
+            val isSi = prefs.appLanguage == AppLanguage.SINHALA
+            LiquidGlassSurface(
+                onClick = onOpenHelp,
+                shape = RoundedCornerShape(18.dp),
+                modifier = Modifier
+                    .animateItem(placementSpec = itemMotionSpec)
+                    .scrollItemFluidMotion(listState, 9)
+                    .testTag("settings_open_help_button")
+            ) {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(14.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Icon(
+                        imageVector = Icons.AutoMirrored.Filled.HelpOutline,
+                        contentDescription = null,
+                        tint = glass.textSecondary,
+                        modifier = Modifier.size(21.dp)
+                    )
+                    Spacer(modifier = Modifier.width(12.dp))
+                    Text(
+                        text = if (isSi) "උදව් (Help)" else "Help",
+                        color = glass.textPrimary,
+                        fontWeight = FontWeight.Medium,
+                        fontSize = 14.sp,
+                        modifier = Modifier.weight(1f)
+                    )
+                    Icon(
+                        imageVector = Icons.AutoMirrored.Filled.KeyboardArrowRight,
+                        contentDescription = "Open Help",
+                        tint = glass.textMuted,
+                        modifier = Modifier.size(20.dp)
+                    )
                 }
             }
         }
@@ -1258,9 +1411,10 @@ private fun StatusChipBadge(
     accent: Color,
     modifier: Modifier = Modifier
 ) {
+    val glass = LocalGlassColors.current
     Surface(
         shape = RoundedCornerShape(12.dp),
-        color = accent.copy(alpha = 0.14f),
+        color = accent.copy(alpha = if (glass.isAmoled) 0.08f else 0.14f),
         border = BorderStroke(1.dp, accent.copy(alpha = 0.55f)),
         modifier = modifier
     ) {
@@ -1272,7 +1426,7 @@ private fun StatusChipBadge(
             Spacer(modifier = Modifier.width(5.dp))
             Text(
                 text = label,
-                color = TextPrimary,
+                color = glass.textPrimary,
                 fontSize = 10.sp,
                 fontWeight = FontWeight.SemiBold,
                 maxLines = 1
@@ -1291,6 +1445,7 @@ private fun SettingsToggleRow(
     onCheckedChange: (Boolean) -> Unit,
     tag: String
 ) {
+    val glass = LocalGlassColors.current
     Row(
         modifier = Modifier.fillMaxWidth(),
         horizontalArrangement = Arrangement.SpaceBetween,
@@ -1312,14 +1467,14 @@ private fun SettingsToggleRow(
             Column {
                 Text(
                     text = title,
-                    color = TextPrimary,
+                    color = glass.textPrimary,
                     fontSize = 14.sp,
                     fontWeight = FontWeight.Medium
                 )
                 if (subtitle.isNotBlank()) {
                     Text(
                         text = subtitle,
-                        color = TextSecondary,
+                        color = glass.textSecondary,
                         fontSize = 11.sp
                     )
                 }
@@ -1329,7 +1484,7 @@ private fun SettingsToggleRow(
             checked = checked,
             onCheckedChange = onCheckedChange,
             colors = SwitchDefaults.colors(
-                checkedThumbColor = Color.Black,
+                checkedThumbColor = glass.onAccent,
                 checkedTrackColor = iconTint
             ),
             modifier = Modifier.testTag(tag)

@@ -5,7 +5,6 @@ import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.Spring
-import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
@@ -17,7 +16,6 @@ import androidx.compose.animation.slideInHorizontally
 import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.animation.slideOutVertically
-import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.gestures.detectHorizontalDragGestures
@@ -42,18 +40,17 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.windowInsetsPadding
-import androidx.compose.runtime.mutableFloatStateOf
-import androidx.compose.ui.input.pointer.pointerInput
-import androidx.compose.ui.unit.IntOffset
-import kotlin.math.roundToInt
+import androidx.compose.foundation.pager.HorizontalPager
+import androidx.compose.foundation.pager.PagerState
+import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.HelpOutline
 import androidx.compose.material.icons.filled.Alarm
 import androidx.compose.material.icons.filled.Equalizer
 import androidx.compose.material.icons.filled.Favorite
 import androidx.compose.material.icons.filled.FavoriteBorder
+import androidx.compose.material.icons.filled.LibraryMusic
 import androidx.compose.material.icons.filled.Pause
 import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.Radio
@@ -72,10 +69,13 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -85,6 +85,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
@@ -95,16 +96,9 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import androidx.navigation.NavDestination
-import androidx.navigation.NavDestination.Companion.hasRoute
-import androidx.navigation.NavGraph.Companion.findStartDestination
-import androidx.navigation.NavHostController
-import androidx.navigation.compose.NavHost
-import androidx.navigation.compose.composable
-import androidx.navigation.compose.currentBackStackEntryAsState
-import androidx.navigation.compose.rememberNavController
 import com.example.data.model.PlaybackStatus
 import com.example.data.model.RecordedClipEntity
+import com.example.data.model.StationEntity
 import com.example.ui.components.AmoledLiquidBackground
 import com.example.ui.components.LiquidGlassSurface
 import com.example.ui.components.StationArtwork
@@ -115,41 +109,30 @@ import com.example.ui.screens.DhammaScheduleScreen
 import com.example.ui.screens.FullPlayerPane
 import com.example.ui.screens.HelpScreen
 import com.example.ui.screens.LibraryAndAlarmsScreen
+import com.example.ui.screens.MediaFoldersDialog
+import com.example.ui.screens.MusicPlayerScreen
 import com.example.ui.screens.SettingsScreen
 import com.example.ui.screens.StationsScreen
-import com.example.ui.theme.AmoledBlack
 import com.example.ui.theme.LiveRed
 import com.example.ui.theme.LocalAppStrings
+import com.example.ui.theme.LocalGlassColors
 import com.example.ui.theme.LocalNeonPalette
-import com.example.ui.theme.TextMuted
-import com.example.ui.theme.TextPrimary
-import com.example.ui.theme.TextSecondary
-import kotlinx.serialization.Serializable
+import kotlinx.coroutines.launch
+import kotlin.math.abs
+import kotlin.math.roundToInt
 
-@Serializable object RouteStations
-@Serializable object RouteAudioFx
-@Serializable object RouteAlarmsLibrary
-@Serializable object RouteHelp
-@Serializable object RouteSettings
-@Serializable object RouteDhammaSchedule
+private const val TAB_RADIO = 0
+private const val TAB_FX = 1
+private const val TAB_MUSIC = 2
+private const val TAB_TIMERS = 3
+private const val TAB_SETTINGS = 4
 
 private data class NavTab(
-    val route: Any,
+    val index: Int,
     val label: String,
     val icon: ImageVector,
     val tag: String
 )
-
-private fun tabIndexForDestination(destination: NavDestination?): Int = when {
-    destination == null -> 0
-    destination.hasRoute<RouteStations>() -> 0
-    destination.hasRoute<RouteAudioFx>() -> 1
-    destination.hasRoute<RouteAlarmsLibrary>() -> 2
-    destination.hasRoute<RouteHelp>() -> 3
-    destination.hasRoute<RouteSettings>() -> 4
-    destination.hasRoute<RouteDhammaSchedule>() -> 5
-    else -> 0
-}
 
 @Composable
 fun HelaWaveRoot(
@@ -158,13 +141,16 @@ fun HelaWaveRoot(
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
     val spectrumBars by viewModel.spectrumBars.collectAsStateWithLifecycle()
     val context = LocalContext.current
-    val navController = rememberNavController()
-    val navBackStack by navController.currentBackStackEntryAsState()
-    val currentDestination = navBackStack?.destination
+    val coroutineScope = rememberCoroutineScope()
 
+    val pagerState = rememberPagerState(initialPage = TAB_RADIO, pageCount = { 5 })
     val snackbarHostState = remember { SnackbarHostState() }
+
     var showFullPlayer by remember { mutableStateOf(false) }
     var showAddCustomDialog by remember { mutableStateOf(false) }
+    var showHelpOverlay by remember { mutableStateOf(false) }
+    var showDhammaOverlay by remember { mutableStateOf(false) }
+    var showMediaFoldersDialog by remember { mutableStateOf(false) }
 
     LaunchedEffect(uiState.toastMessage) {
         val msg = uiState.toastMessage
@@ -174,32 +160,58 @@ fun HelaWaveRoot(
         }
     }
 
-    val navigateToTab: (Any) -> Unit = { route ->
-        navController.navigate(route) {
-            popUpTo(navController.graph.findStartDestination().id) {
-                saveState = true
-            }
-            launchSingleTop = true
-            restoreState = true
+    val navigateToTab: (Int) -> Unit = { targetIndex ->
+        showHelpOverlay = false
+        showDhammaOverlay = false
+        coroutineScope.launch {
+            pagerState.animateScrollToPage(
+                page = targetIndex.coerceIn(0, 4),
+                animationSpec = spring(
+                    dampingRatio = Spring.DampingRatioLowBouncy,
+                    stiffness = Spring.StiffnessMediumLow
+                )
+            )
         }
     }
 
     val openDhammaSchedule: () -> Unit = {
-        navController.navigate(RouteDhammaSchedule) {
-            launchSingleTop = true
+        showHelpOverlay = false
+        showDhammaOverlay = true
+    }
+
+    val openHelpScreen: () -> Unit = {
+        showDhammaOverlay = false
+        showHelpOverlay = true
+    }
+
+    val openMediaFolders: () -> Unit = {
+        viewModel.refreshMediaFolders()
+        showMediaFoldersDialog = true
+    }
+
+    val shareStation: (StationEntity) -> Unit = { station ->
+        val intent = viewModel.createShareStationIntent(station)
+        context.startActivity(Intent.createChooser(intent, "Share Radio Channel"))
+    }
+
+    val shareRecording: (RecordedClipEntity) -> Unit = { clip ->
+        viewModel.createShareRecordingIntent(clip)?.let { intent ->
+            context.startActivity(Intent.createChooser(intent, "Share Recording"))
         }
     }
 
     val isPlaying = uiState.playback.status == PlaybackStatus.PLAYING
     val neon = LocalNeonPalette.current
+    val glass = LocalGlassColors.current
     val strings = LocalAppStrings.current
+
     val localizedTabs = remember(strings) {
         listOf(
-            NavTab(RouteStations, strings.navStations, Icons.Default.Radio, "nav_stations"),
-            NavTab(RouteAudioFx, strings.navAudioFx, Icons.Default.Equalizer, "nav_audio_fx"),
-            NavTab(RouteAlarmsLibrary, strings.navTimers, Icons.Default.Alarm, "nav_alarms_library"),
-            NavTab(RouteHelp, strings.navHelp, Icons.AutoMirrored.Filled.HelpOutline, "nav_help"),
-            NavTab(RouteSettings, strings.navSettings, Icons.Default.Settings, "nav_settings")
+            NavTab(TAB_RADIO, strings.navStations, Icons.Default.Radio, "nav_stations"),
+            NavTab(TAB_FX, strings.navAudioFx, Icons.Default.Equalizer, "nav_audio_fx"),
+            NavTab(TAB_MUSIC, strings.navMusic, Icons.Default.LibraryMusic, "nav_music"),
+            NavTab(TAB_TIMERS, strings.navTimers, Icons.Default.Alarm, "nav_alarms_library"),
+            NavTab(TAB_SETTINGS, strings.navSettings, Icons.Default.Settings, "nav_settings")
         )
     }
 
@@ -225,11 +237,11 @@ fun HelaWaveRoot(
                     )
                 },
                 modifier = Modifier.graphicsLayer {
-                    val scale = 1f - (morphProgress * 0.065f)
+                    val scale = 1f - (morphProgress * 0.06f)
                     scaleX = scale
                     scaleY = scale
-                    alpha = 1f - (morphProgress * 0.28f)
-                    translationY = -morphProgress * 22f
+                    alpha = 1f - (morphProgress * 0.26f)
+                    translationY = -morphProgress * 20f
                 }
             ) { _ ->
                 if (isWideScreen) {
@@ -239,16 +251,26 @@ fun HelaWaveRoot(
                             .windowInsetsPadding(WindowInsets.safeDrawing)
                     ) {
                         NavigationRail(
-                            containerColor = Color.White.copy(alpha = 0.05f),
-                            contentColor = TextPrimary,
-                            modifier = Modifier.fillMaxHeight()
+                            containerColor = if (glass.isAmoled) Color.Black else glass.dockTop,
+                            contentColor = glass.textPrimary,
+                            modifier = Modifier
+                                .fillMaxHeight()
+                                .let {
+                                    if (glass.isAmoled) {
+                                        it.border(
+                                            width = 0.75.dp,
+                                            color = glass.rimSoft
+                                        )
+                                    } else it
+                                }
                         ) {
                             Spacer(modifier = Modifier.height(16.dp))
                             localizedTabs.forEach { tab ->
-                                val selected = currentDestination?.hasRoute(tab.route::class) == true
+                                val selected = pagerState.currentPage == tab.index &&
+                                    !showHelpOverlay && !showDhammaOverlay
                                 NavigationRailItem(
                                     selected = selected,
-                                    onClick = { navigateToTab(tab.route) },
+                                    onClick = { navigateToTab(tab.index) },
                                     icon = {
                                         Icon(
                                             imageVector = tab.icon,
@@ -264,11 +286,11 @@ fun HelaWaveRoot(
                                         )
                                     },
                                     colors = NavigationRailItemDefaults.colors(
-                                        selectedIconColor = Color.Black,
+                                        selectedIconColor = glass.onAccent,
                                         selectedTextColor = neon.primary,
                                         indicatorColor = neon.primary,
-                                        unselectedIconColor = TextSecondary,
-                                        unselectedTextColor = TextMuted
+                                        unselectedIconColor = glass.textSecondary,
+                                        unselectedTextColor = glass.textMuted
                                     ),
                                     modifier = Modifier.testTag(tab.tag)
                                 )
@@ -280,25 +302,32 @@ fun HelaWaveRoot(
                                 .weight(1.35f)
                                 .fillMaxHeight()
                         ) {
-                            DxcradioNavHost(
-                                navController = navController,
+                            MainSwipePager(
+                                pagerState = pagerState,
                                 uiState = uiState,
                                 spectrumBars = spectrumBars,
                                 viewModel = viewModel,
                                 bottomContentPadding = 24.dp,
                                 onNavigateToTab = navigateToTab,
                                 onOpenDhammaSchedule = openDhammaSchedule,
+                                onOpenHelp = openHelpScreen,
+                                onOpenMediaFolders = openMediaFolders,
                                 onOpenFullPlayer = { showFullPlayer = true },
                                 onOpenAddCustomDialog = { showAddCustomDialog = true },
-                                onShareStation = { station ->
-                                    val intent = viewModel.createShareStationIntent(station)
-                                    context.startActivity(Intent.createChooser(intent, "Share Radio Channel"))
-                                },
-                                onShareRecording = { clip ->
-                                    viewModel.createShareRecordingIntent(clip)?.let { intent ->
-                                        context.startActivity(Intent.createChooser(intent, "Share Recording"))
-                                    }
-                                }
+                                onShareStation = shareStation,
+                                onShareRecording = shareRecording
+                            )
+
+                            SecondaryOverlays(
+                                showHelpOverlay = showHelpOverlay,
+                                showDhammaOverlay = showDhammaOverlay,
+                                uiState = uiState,
+                                bottomContentPadding = 24.dp,
+                                onCloseHelp = { showHelpOverlay = false },
+                                onCloseDhamma = { showDhammaOverlay = false },
+                                onPlayStationById = viewModel::playStationById,
+                                onSetProgramAlarm = viewModel::setDhammaProgramAlarm,
+                                onScheduleProgramRecord = viewModel::scheduleDhammaProgramAutoRecord
                             )
                         }
 
@@ -325,11 +354,8 @@ fun HelaWaveRoot(
                                 onToggleRecording = viewModel::toggleRecording,
                                 onStartSleepTimer = viewModel::startSleepTimer,
                                 onCancelSleepTimer = viewModel::cancelSleepTimer,
-                                onOpenEqualizer = { navigateToTab(RouteAudioFx) },
-                                onShareStation = { station ->
-                                    val intent = viewModel.createShareStationIntent(station)
-                                    context.startActivity(Intent.createChooser(intent, "Share Radio Channel"))
-                                },
+                                onOpenEqualizer = { navigateToTab(TAB_FX) },
+                                onShareStation = shareStation,
                                 onToggleCarMode = viewModel::setCarModeDefault,
                                 onCycleTheme = viewModel::cycleNeonTheme
                             )
@@ -347,25 +373,32 @@ fun HelaWaveRoot(
                             .fillMaxSize()
                             .statusBarsPadding()
                     ) {
-                        DxcradioNavHost(
-                            navController = navController,
+                        MainSwipePager(
+                            pagerState = pagerState,
                             uiState = uiState,
                             spectrumBars = spectrumBars,
                             viewModel = viewModel,
                             bottomContentPadding = measuredBottomPadding,
                             onNavigateToTab = navigateToTab,
                             onOpenDhammaSchedule = openDhammaSchedule,
+                            onOpenHelp = openHelpScreen,
+                            onOpenMediaFolders = openMediaFolders,
                             onOpenFullPlayer = { showFullPlayer = true },
                             onOpenAddCustomDialog = { showAddCustomDialog = true },
-                            onShareStation = { station ->
-                                val intent = viewModel.createShareStationIntent(station)
-                                context.startActivity(Intent.createChooser(intent, "Share Radio Channel"))
-                            },
-                            onShareRecording = { clip ->
-                                viewModel.createShareRecordingIntent(clip)?.let { intent ->
-                                    context.startActivity(Intent.createChooser(intent, "Share Recording"))
-                                }
-                            }
+                            onShareStation = shareStation,
+                            onShareRecording = shareRecording
+                        )
+
+                        SecondaryOverlays(
+                            showHelpOverlay = showHelpOverlay,
+                            showDhammaOverlay = showDhammaOverlay,
+                            uiState = uiState,
+                            bottomContentPadding = measuredBottomPadding,
+                            onCloseHelp = { showHelpOverlay = false },
+                            onCloseDhamma = { showDhammaOverlay = false },
+                            onPlayStationById = viewModel::playStationById,
+                            onSetProgramAlarm = viewModel::setDhammaProgramAlarm,
+                            onScheduleProgramRecord = viewModel::scheduleDhammaProgramAutoRecord
                         )
 
                         Box(
@@ -377,8 +410,8 @@ fun HelaWaveRoot(
                                     Brush.verticalGradient(
                                         colors = listOf(
                                             Color.Transparent,
-                                            Color(0xE0000000),
-                                            AmoledBlack
+                                            glass.bottomDockFadeMid,
+                                            glass.background
                                         )
                                     )
                                 )
@@ -404,9 +437,7 @@ fun HelaWaveRoot(
 
                                 LiquidGlassCapsuleNavBar(
                                     tabs = localizedTabs,
-                                    isSelected = { tab ->
-                                        currentDestination?.hasRoute(tab.route::class) == true
-                                    },
+                                    pagerState = pagerState,
                                     onSelectTab = navigateToTab
                                 )
                             }
@@ -423,7 +454,7 @@ fun HelaWaveRoot(
                 Box(
                     modifier = Modifier
                         .fillMaxSize()
-                        .background(Color.Black.copy(alpha = 0.45f))
+                        .background(Color.Black.copy(alpha = if (glass.isLight) 0.25f else 0.45f))
                 )
             }
 
@@ -470,12 +501,9 @@ fun HelaWaveRoot(
                     onCancelSleepTimer = viewModel::cancelSleepTimer,
                     onOpenEqualizer = {
                         showFullPlayer = false
-                        navigateToTab(RouteAudioFx)
+                        navigateToTab(TAB_FX)
                     },
-                    onShareStation = { station ->
-                        val intent = viewModel.createShareStationIntent(station)
-                        context.startActivity(Intent.createChooser(intent, "Share Radio Channel"))
-                    },
+                    onShareStation = shareStation,
                     onToggleCarMode = viewModel::setCarModeDefault,
                     onCycleTheme = viewModel::cycleNeonTheme
                 )
@@ -492,72 +520,46 @@ fun HelaWaveRoot(
             }
         )
     }
+
+    if (showMediaFoldersDialog) {
+        MediaFoldersDialog(
+            hasPermission = uiState.hasAudioPermission,
+            folders = uiState.mediaFolders,
+            initiallySelected = uiState.preferences.selectedMediaFolders,
+            language = uiState.preferences.appLanguage,
+            onRefreshFolders = viewModel::refreshMediaFolders,
+            onSaveSelection = { selected ->
+                viewModel.saveSelectedMediaFolders(selected)
+                showMediaFoldersDialog = false
+            },
+            onDismiss = { showMediaFoldersDialog = false }
+        )
+    }
 }
 
 @Composable
-private fun DxcradioNavHost(
-    navController: NavHostController,
+private fun MainSwipePager(
+    pagerState: PagerState,
     uiState: RadioMainUiState,
     spectrumBars: List<Float>,
     viewModel: RadioPlayerViewModel,
     bottomContentPadding: Dp,
-    onNavigateToTab: (Any) -> Unit,
+    onNavigateToTab: (Int) -> Unit,
     onOpenDhammaSchedule: () -> Unit,
+    onOpenHelp: () -> Unit,
+    onOpenMediaFolders: () -> Unit,
     onOpenFullPlayer: () -> Unit,
     onOpenAddCustomDialog: () -> Unit,
-    onShareStation: (com.example.data.model.StationEntity) -> Unit,
+    onShareStation: (StationEntity) -> Unit,
     onShareRecording: (RecordedClipEntity) -> Unit
 ) {
-    val slideSpring = spring<androidx.compose.ui.unit.IntOffset>(
-        dampingRatio = Spring.DampingRatioLowBouncy,
-        stiffness = Spring.StiffnessMediumLow
-    )
-    NavHost(
-        navController = navController,
-        startDestination = RouteStations,
-        enterTransition = {
-            val forward = tabIndexForDestination(targetState.destination) >=
-                tabIndexForDestination(initialState.destination)
-            slideInHorizontally(
-                animationSpec = slideSpring,
-                initialOffsetX = { fullWidth -> if (forward) fullWidth / 3 else -fullWidth / 3 }
-            ) + scaleIn(
-                initialScale = 0.96f,
-                animationSpec = tween(260, easing = FastOutSlowInEasing)
-            ) + fadeIn(animationSpec = tween(230, easing = FastOutSlowInEasing))
-        },
-        exitTransition = {
-            val forward = tabIndexForDestination(targetState.destination) >=
-                tabIndexForDestination(initialState.destination)
-            slideOutHorizontally(
-                animationSpec = tween(240, easing = FastOutSlowInEasing),
-                targetOffsetX = { fullWidth -> if (forward) -fullWidth / 4 else fullWidth / 4 }
-            ) + scaleOut(
-                targetScale = 0.96f,
-                animationSpec = tween(220, easing = FastOutSlowInEasing)
-            ) + fadeOut(animationSpec = tween(180))
-        },
-        popEnterTransition = {
-            slideInHorizontally(
-                animationSpec = slideSpring,
-                initialOffsetX = { fullWidth -> -fullWidth / 3 }
-            ) + scaleIn(
-                initialScale = 0.96f,
-                animationSpec = tween(260, easing = FastOutSlowInEasing)
-            ) + fadeIn(animationSpec = tween(230, easing = FastOutSlowInEasing))
-        },
-        popExitTransition = {
-            slideOutHorizontally(
-                animationSpec = tween(240, easing = FastOutSlowInEasing),
-                targetOffsetX = { fullWidth -> fullWidth / 4 }
-            ) + scaleOut(
-                targetScale = 0.96f,
-                animationSpec = tween(220, easing = FastOutSlowInEasing)
-            ) + fadeOut(animationSpec = tween(180))
-        }
-    ) {
-        composable<RouteStations> {
-            StationsScreen(
+    HorizontalPager(
+        state = pagerState,
+        beyondViewportPageCount = 1,
+        modifier = Modifier.fillMaxSize()
+    ) { page ->
+        when (page) {
+            TAB_RADIO -> StationsScreen(
                 uiState = uiState,
                 spectrumBars = spectrumBars,
                 onSelectFilter = viewModel::selectFilter,
@@ -572,8 +574,8 @@ private fun DxcradioNavHost(
                 onDeleteCustomStation = viewModel::deleteCustomStation,
                 onShareStation = onShareStation,
                 onOpenFullPlayer = onOpenFullPlayer,
-                onOpenEqualizer = { onNavigateToTab(RouteAudioFx) },
-                onOpenAlarmsSleep = { onNavigateToTab(RouteAlarmsLibrary) },
+                onOpenEqualizer = { onNavigateToTab(TAB_FX) },
+                onOpenAlarmsSleep = { onNavigateToTab(TAB_TIMERS) },
                 onOpenDhammaSchedule = onOpenDhammaSchedule,
                 onOpenAddCustomDialog = onOpenAddCustomDialog,
                 onSyncDirectory = viewModel::syncDirectory,
@@ -584,9 +586,8 @@ private fun DxcradioNavHost(
                 onCycleTheme = viewModel::cycleNeonTheme,
                 bottomContentPadding = bottomContentPadding
             )
-        }
-        composable<RouteAudioFx> {
-            AudioFxScreen(
+
+            TAB_FX -> AudioFxScreen(
                 uiState = uiState,
                 spectrumBars = spectrumBars,
                 onToggleEqEnabled = viewModel::setEqEnabled,
@@ -600,23 +601,36 @@ private fun DxcradioNavHost(
                 onToggleVisualizer = viewModel::setVisualizerEnabled,
                 bottomContentPadding = bottomContentPadding
             )
-        }
-        composable<RouteAlarmsLibrary> {
-            LibraryAndAlarmsScreen(
+
+            TAB_MUSIC -> MusicPlayerScreen(
                 uiState = uiState,
-                onStartSleepTimer = viewModel::startSleepTimer,
-                onAddSleepMinutes = viewModel::addSleepMinutes,
-                onCancelSleepTimer = viewModel::cancelSleepTimer,
-                onToggleRecording = viewModel::toggleRecording,
-                onPlayRecording = viewModel::playRecording,
                 onPlayLocalTrack = viewModel::playLocalTrack,
                 onImportLocalAudio = viewModel::importLocalAudioUris,
                 onDeleteLocalTrack = viewModel::deleteLocalTrack,
                 onToggleClipPlayPause = viewModel::toggleClipPlayPause,
                 onSeekClipTo = viewModel::seekClipTo,
-                onSeekClipBy = viewModel::seekClipBy,
                 onNextLocalTrack = viewModel::playNextLocalTrack,
                 onPrevLocalTrack = viewModel::playPreviousLocalTrack,
+                onToggleShuffle = viewModel::toggleLocalShuffle,
+                onToggleRepeatOne = viewModel::toggleLocalRepeatOne,
+                onResumeLiveRadio = viewModel::stopClipAndResumeRadio,
+                onOpenFolderPicker = onOpenMediaFolders,
+                bottomContentPadding = bottomContentPadding
+            )
+
+            TAB_TIMERS -> LibraryAndAlarmsScreen(
+                uiState = uiState,
+                onStartSleepTimer = viewModel::startSleepTimer,
+                onAddSleepMinutes = viewModel::addSleepMinutes,
+                onCancelSleepTimer = viewModel::cancelSleepTimer,
+                onToggleRecording = viewModel::toggleRecording,
+                onPauseRecording = viewModel::pauseRecording,
+                onResumeRecording = viewModel::resumeRecording,
+                onStopRecording = viewModel::stopRecording,
+                onPlayRecording = viewModel::playRecording,
+                onToggleClipPlayPause = viewModel::toggleClipPlayPause,
+                onSeekClipTo = viewModel::seekClipTo,
+                onSeekClipBy = viewModel::seekClipBy,
                 onResumeLiveRadio = viewModel::stopClipAndResumeRadio,
                 onStopClipOnly = viewModel::stopClipOnly,
                 onRenameRecording = viewModel::renameRecording,
@@ -631,16 +645,10 @@ private fun DxcradioNavHost(
                 onOpenDhammaSchedule = onOpenDhammaSchedule,
                 bottomContentPadding = bottomContentPadding
             )
-        }
-        composable<RouteHelp> {
-            HelpScreen(
-                language = uiState.preferences.appLanguage,
-                bottomContentPadding = bottomContentPadding
-            )
-        }
-        composable<RouteSettings> {
-            SettingsScreen(
+
+            TAB_SETTINGS -> SettingsScreen(
                 uiState = uiState,
+                onSelectThemeMode = viewModel::setAppThemeMode,
                 onSelectNeonTheme = viewModel::setNeonTheme,
                 onToggleVisualizer = viewModel::setVisualizerEnabled,
                 onSelectLayoutMode = viewModel::setStationLayoutMode,
@@ -655,19 +663,76 @@ private fun DxcradioNavHost(
                 onToggleCarMode = viewModel::setCarModeDefault,
                 onSyncDirectory = viewModel::syncDirectory,
                 onOpenAddCustomDialog = onOpenAddCustomDialog,
-                onOpenEqualizer = { onNavigateToTab(RouteAudioFx) },
-                onOpenTimers = { onNavigateToTab(RouteAlarmsLibrary) },
+                onOpenEqualizer = { onNavigateToTab(TAB_FX) },
+                onOpenTimers = { onNavigateToTab(TAB_TIMERS) },
                 onOpenDhammaSchedule = onOpenDhammaSchedule,
+                onOpenMediaFolders = onOpenMediaFolders,
+                onOpenHelp = onOpenHelp,
                 bottomContentPadding = bottomContentPadding
             )
         }
-        composable<RouteDhammaSchedule> {
+    }
+}
+
+@Composable
+private fun SecondaryOverlays(
+    showHelpOverlay: Boolean,
+    showDhammaOverlay: Boolean,
+    uiState: RadioMainUiState,
+    bottomContentPadding: Dp,
+    onCloseHelp: () -> Unit,
+    onCloseDhamma: () -> Unit,
+    onPlayStationById: (String) -> Unit,
+    onSetProgramAlarm: (com.example.data.model.DhammaProgramSlot) -> Unit,
+    onScheduleProgramRecord: (com.example.data.model.DhammaProgramSlot) -> Unit
+) {
+    val glass = LocalGlassColors.current
+    val slideSpring = spring<androidx.compose.ui.unit.IntOffset>(
+        dampingRatio = Spring.DampingRatioLowBouncy,
+        stiffness = Spring.StiffnessMediumLow
+    )
+
+    AnimatedVisibility(
+        visible = showHelpOverlay,
+        enter = slideInHorizontally(animationSpec = slideSpring, initialOffsetX = { it / 2 }) +
+            fadeIn(animationSpec = tween(220, easing = FastOutSlowInEasing)),
+        exit = slideOutHorizontally(animationSpec = tween(200), targetOffsetX = { it / 2 }) +
+            fadeOut(animationSpec = tween(160))
+    ) {
+        BackHandler { onCloseHelp() }
+        Box(
+            modifier = Modifier
+                .fillMaxSize()
+                .background(glass.background)
+        ) {
+            HelpScreen(
+                language = uiState.preferences.appLanguage,
+                bottomContentPadding = bottomContentPadding,
+                showBackButton = true,
+                onBack = onCloseHelp
+            )
+        }
+    }
+
+    AnimatedVisibility(
+        visible = showDhammaOverlay,
+        enter = slideInHorizontally(animationSpec = slideSpring, initialOffsetX = { it / 2 }) +
+            fadeIn(animationSpec = tween(220, easing = FastOutSlowInEasing)),
+        exit = slideOutHorizontally(animationSpec = tween(200), targetOffsetX = { it / 2 }) +
+            fadeOut(animationSpec = tween(160))
+    ) {
+        BackHandler { onCloseDhamma() }
+        Box(
+            modifier = Modifier
+                .fillMaxSize()
+                .background(glass.background)
+        ) {
             DhammaScheduleScreen(
                 showBackButton = true,
-                onBack = { navController.popBackStack() },
-                onPlayStationById = viewModel::playStationById,
-                onSetProgramAlarm = viewModel::setDhammaProgramAlarm,
-                onScheduleProgramRecord = viewModel::scheduleDhammaProgramAutoRecord,
+                onBack = onCloseDhamma,
+                onPlayStationById = onPlayStationById,
+                onSetProgramAlarm = onSetProgramAlarm,
+                onScheduleProgramRecord = onScheduleProgramRecord,
                 bottomContentPadding = bottomContentPadding
             )
         }
@@ -684,6 +749,7 @@ private fun MiniPlayerCapsule(
     onPrevious: () -> Unit
 ) {
     val neon = LocalNeonPalette.current
+    val glass = LocalGlassColors.current
     val station = uiState.playback.activeStation
     val isPlaying = uiState.playback.status == PlaybackStatus.PLAYING
     val isBuffering = uiState.playback.status == PlaybackStatus.BUFFERING
@@ -708,8 +774,8 @@ private fun MiniPlayerCapsule(
             .graphicsLayer {
                 translationX = animatedOffsetX
                 rotationZ = (animatedOffsetX / 160f) * 2.2f
-                scaleX = 1f - (kotlin.math.abs(animatedOffsetX) / 160f) * 0.03f
-                scaleY = 1f - (kotlin.math.abs(animatedOffsetX) / 160f) * 0.03f
+                scaleX = 1f - (abs(animatedOffsetX) / 160f) * 0.03f
+                scaleY = 1f - (abs(animatedOffsetX) / 160f) * 0.03f
             }
             .pointerInput(station?.id) {
                 detectHorizontalDragGestures(
@@ -729,7 +795,7 @@ private fun MiniPlayerCapsule(
             .testTag("mini_player_capsule")
     ) {
         Column(modifier = Modifier.fillMaxWidth()) {
-            // Subtle iOS 26 glass grab handle hinting upward elastic morph
+            // Subtle glass grab handle hinting upward elastic morph
             Box(
                 modifier = Modifier
                     .align(Alignment.CenterHorizontally)
@@ -737,7 +803,7 @@ private fun MiniPlayerCapsule(
                     .width(34.dp)
                     .height(3.dp)
                     .clip(CircleShape)
-                    .background(Color.White.copy(alpha = 0.30f))
+                    .background(glass.rimBright)
             )
             Row(
                 modifier = Modifier
@@ -751,91 +817,95 @@ private fun MiniPlayerCapsule(
                     isPlaying = isPlaying,
                     rotateWhenPlaying = true
                 )
-            Spacer(modifier = Modifier.width(10.dp))
-            Column(modifier = Modifier.weight(1f)) {
-                Text(
-                    text = station?.nameSinhala ?: "DXCRADIO",
-                    color = TextPrimary,
-                    fontSize = 13.sp,
-                    fontWeight = FontWeight.Bold,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis
-                )
-                Text(
-                    text = when {
-                        uiState.clipPlayback.activeTrackId != null && uiState.clipPlayback.isPlaying ->
-                            "Local MP3 • ${uiState.clipPlayback.title.orEmpty()}"
-                        uiState.clipPlayback.activeClipId != null && uiState.clipPlayback.isPlaying ->
-                            "Playing saved clip • ${uiState.clipPlayback.title.orEmpty()}"
-                        uiState.playback.icyMetadata != null ->
-                            uiState.playback.icyMetadata
-                        else ->
-                            station?.frequency ?: "Live Stream"
-                    },
-                    color = neon.primary,
-                    fontSize = 11.sp,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis
-                )
-            }
+                Spacer(modifier = Modifier.width(10.dp))
+                Column(modifier = Modifier.weight(1f)) {
+                    Text(
+                        text = station?.nameSinhala ?: "DXCRADIO",
+                        color = glass.textPrimary,
+                        fontSize = 13.sp,
+                        fontWeight = FontWeight.Bold,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                    Text(
+                        text = when {
+                            uiState.clipPlayback.activeTrackId != null && uiState.clipPlayback.isPlaying ->
+                                "Music • ${uiState.clipPlayback.title.orEmpty()}"
+                            uiState.clipPlayback.activeClipId != null && uiState.clipPlayback.isPlaying ->
+                                "Recording • ${uiState.clipPlayback.title.orEmpty()}"
+                            uiState.playback.icyMetadata != null ->
+                                uiState.playback.icyMetadata
+                            else ->
+                                station?.frequency ?: "Live Stream"
+                        },
+                        color = neon.primary,
+                        fontSize = 11.sp,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                }
 
-            if (station != null) {
-                val favInteraction = remember { MutableInteractionSource() }
+                if (station != null) {
+                    val favInteraction = remember { MutableInteractionSource() }
+                    IconButton(
+                        onClick = onToggleFavorite,
+                        interactionSource = favInteraction,
+                        modifier = Modifier
+                            .bouncePressScale(favInteraction, 0.84f)
+                            .testTag("mini_favorite_button")
+                    ) {
+                        Icon(
+                            imageVector = if (station.isFavorite) Icons.Default.Favorite else Icons.Default.FavoriteBorder,
+                            contentDescription = "Favorite",
+                            tint = if (station.isFavorite) {
+                                if (glass.isAmoled) Color.White else LiveRed
+                            } else {
+                                glass.textSecondary
+                            },
+                            modifier = Modifier.size(19.dp)
+                        )
+                    }
+                }
+
+                val playInteraction = remember { MutableInteractionSource() }
                 IconButton(
-                    onClick = onToggleFavorite,
-                    interactionSource = favInteraction,
+                    onClick = onPlayPause,
+                    interactionSource = playInteraction,
                     modifier = Modifier
-                        .bouncePressScale(favInteraction, 0.84f)
-                        .testTag("mini_favorite_button")
+                        .bouncePressScale(playInteraction, 0.84f)
+                        .testTag("mini_play_pause_button")
+                ) {
+                    if (isBuffering) {
+                        CircularProgressIndicator(
+                            modifier = Modifier.size(20.dp),
+                            color = neon.primary,
+                            strokeWidth = 2.dp
+                        )
+                    } else {
+                        Icon(
+                            imageVector = if (isPlaying) Icons.Default.Pause else Icons.Default.PlayArrow,
+                            contentDescription = if (isPlaying) "Pause" else "Play",
+                            tint = glass.textPrimary,
+                            modifier = Modifier.size(24.dp)
+                        )
+                    }
+                }
+
+                val nextInteraction = remember { MutableInteractionSource() }
+                IconButton(
+                    onClick = onNext,
+                    interactionSource = nextInteraction,
+                    modifier = Modifier
+                        .bouncePressScale(nextInteraction, 0.84f)
+                        .testTag("mini_next_button")
                 ) {
                     Icon(
-                        imageVector = if (station.isFavorite) Icons.Default.Favorite else Icons.Default.FavoriteBorder,
-                        contentDescription = "Favorite",
-                        tint = if (station.isFavorite) LiveRed else TextSecondary,
-                        modifier = Modifier.size(19.dp)
+                        imageVector = Icons.Default.SkipNext,
+                        contentDescription = "Next Channel",
+                        tint = glass.textSecondary,
+                        modifier = Modifier.size(22.dp)
                     )
                 }
-            }
-
-            val playInteraction = remember { MutableInteractionSource() }
-            IconButton(
-                onClick = onPlayPause,
-                interactionSource = playInteraction,
-                modifier = Modifier
-                    .bouncePressScale(playInteraction, 0.84f)
-                    .testTag("mini_play_pause_button")
-            ) {
-                if (isBuffering) {
-                    CircularProgressIndicator(
-                        modifier = Modifier.size(20.dp),
-                        color = neon.primary,
-                        strokeWidth = 2.dp
-                    )
-                } else {
-                    Icon(
-                        imageVector = if (isPlaying) Icons.Default.Pause else Icons.Default.PlayArrow,
-                        contentDescription = if (isPlaying) "Pause" else "Play",
-                        tint = TextPrimary,
-                        modifier = Modifier.size(24.dp)
-                    )
-                }
-            }
-
-            val nextInteraction = remember { MutableInteractionSource() }
-            IconButton(
-                onClick = onNext,
-                interactionSource = nextInteraction,
-                modifier = Modifier
-                    .bouncePressScale(nextInteraction, 0.84f)
-                    .testTag("mini_next_button")
-            ) {
-                Icon(
-                    imageVector = Icons.Default.SkipNext,
-                    contentDescription = "Next Channel",
-                    tint = TextSecondary,
-                    modifier = Modifier.size(22.dp)
-                )
-            }
             }
         }
     }
@@ -844,11 +914,12 @@ private fun MiniPlayerCapsule(
 @Composable
 private fun LiquidGlassCapsuleNavBar(
     tabs: List<NavTab>,
-    isSelected: (NavTab) -> Boolean,
-    onSelectTab: (Any) -> Unit
+    pagerState: PagerState,
+    onSelectTab: (Int) -> Unit
 ) {
     val neon = LocalNeonPalette.current
-    val selectedIndex = tabs.indexOfFirst { isSelected(it) }.coerceAtLeast(0)
+    val glass = LocalGlassColors.current
+    val settledIndex by remember { derivedStateOf { pagerState.currentPage } }
 
     LiquidGlassSurface(
         isFrostedDock = true,
@@ -861,19 +932,26 @@ private fun LiquidGlassCapsuleNavBar(
                 .padding(horizontal = 5.dp, vertical = 5.dp)
         ) {
             val slotWidth = if (tabs.isNotEmpty()) maxWidth / tabs.size else maxWidth
-            val indicatorX by animateDpAsState(
-                targetValue = slotWidth * selectedIndex,
-                animationSpec = spring(
-                    dampingRatio = Spring.DampingRatioLowBouncy,
-                    stiffness = Spring.StiffnessMedium
-                ),
-                label = "navSlidingGlassPill"
-            )
-            // Subtle water-droplet horizontal stretch while sliding between tabs
-            val targetX = slotWidth * selectedIndex
-            val travelDelta = kotlin.math.abs((targetX - indicatorX).value)
-            val liquidStretchX = 1f + (travelDelta / (slotWidth.value.coerceAtLeast(1f) * 3.5f)).coerceIn(0f, 0.20f)
-            val liquidSquashY = 1f - (liquidStretchX - 1f) * 0.28f
+            val maxPosition = (tabs.size - 1).coerceAtLeast(0).toFloat()
+
+            // Real-time water-slide offset driven directly by swipe drag progress
+            val pageFraction by remember {
+                derivedStateOf {
+                    (pagerState.currentPage + pagerState.currentPageOffsetFraction)
+                        .coerceIn(0f, maxPosition)
+                }
+            }
+            val dragVelocityFactor by remember {
+                derivedStateOf {
+                    val frac = abs(pagerState.currentPageOffsetFraction)
+                    // Peaks at 0.5 mid-swipe for organic water-droplet stretch
+                    (if (frac <= 0.5f) frac * 2f else (1f - frac) * 2f).coerceIn(0f, 1f)
+                }
+            }
+
+            val indicatorX = slotWidth * pageFraction
+            val liquidStretchX = 1f + dragVelocityFactor * 0.22f
+            val liquidSquashY = 1f - dragVelocityFactor * 0.08f
 
             Box(
                 modifier = Modifier
@@ -885,14 +963,21 @@ private fun LiquidGlassCapsuleNavBar(
                         scaleY = liquidSquashY
                     }
                     .clip(CircleShape)
-                    .background(Color.White.copy(alpha = 0.14f))
+                    .background(
+                        if (glass.isAmoled) Color.Transparent
+                        else if (glass.isLight) neon.primary.copy(alpha = 0.14f)
+                        else Color.White.copy(alpha = 0.14f)
+                    )
                     .border(
-                        width = 0.75.dp,
+                        width = if (glass.isAmoled) 1.0.dp else 0.75.dp,
                         brush = Brush.verticalGradient(
-                            colors = listOf(
-                                Color.White.copy(alpha = 0.36f),
-                                Color.White.copy(alpha = 0.08f)
-                            )
+                            colors = if (glass.isAmoled) {
+                                listOf(Color.White.copy(alpha = 0.90f), Color.White.copy(alpha = 0.45f))
+                            } else if (glass.isLight) {
+                                listOf(neon.primary.copy(alpha = 0.55f), neon.primary.copy(alpha = 0.22f))
+                            } else {
+                                listOf(Color.White.copy(alpha = 0.36f), Color.White.copy(alpha = 0.08f))
+                            }
                         ),
                         shape = CircleShape
                     )
@@ -904,7 +989,7 @@ private fun LiquidGlassCapsuleNavBar(
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 tabs.forEach { tab ->
-                    val selected = isSelected(tab)
+                    val selected = settledIndex == tab.index
                     val tabInteraction = remember { MutableInteractionSource() }
                     val iconScale by animateFloatAsState(
                         targetValue = if (selected) 1.12f else 1f,
@@ -915,7 +1000,7 @@ private fun LiquidGlassCapsuleNavBar(
                         label = "navTabIconScale_${tab.tag}"
                     )
                     Surface(
-                        onClick = { onSelectTab(tab.route) },
+                        onClick = { onSelectTab(tab.index) },
                         interactionSource = tabInteraction,
                         shape = CircleShape,
                         color = Color.Transparent,
@@ -933,7 +1018,7 @@ private fun LiquidGlassCapsuleNavBar(
                             Icon(
                                 imageVector = tab.icon,
                                 contentDescription = tab.label,
-                                tint = if (selected) neon.primary else TextSecondary,
+                                tint = if (selected) neon.primary else glass.textSecondary,
                                 modifier = Modifier
                                     .size(20.dp)
                                     .graphicsLayer {
@@ -944,7 +1029,7 @@ private fun LiquidGlassCapsuleNavBar(
                             Spacer(modifier = Modifier.height(2.dp))
                             Text(
                                 text = tab.label,
-                                color = if (selected) TextPrimary else TextMuted,
+                                color = if (selected) glass.textPrimary else glass.textMuted,
                                 fontSize = 9.5.sp,
                                 fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Medium,
                                 maxLines = 1,

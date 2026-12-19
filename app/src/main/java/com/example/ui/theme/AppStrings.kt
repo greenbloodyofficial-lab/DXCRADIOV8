@@ -9,6 +9,7 @@ data class AppStrings(
     // Nav tabs
     val navStations: String,
     val navAudioFx: String,
+    val navMusic: String,
     val navTimers: String,
     val navHelp: String,
     val navSettings: String,
@@ -78,6 +79,7 @@ val EnglishStrings = AppStrings(
     language = AppLanguage.ENGLISH,
     navStations = "Radio",
     navAudioFx = "FX",
+    navMusic = "Music",
     navTimers = "Timers",
     navHelp = "Help",
     navSettings = "Settings",
@@ -137,6 +139,7 @@ val SinhalaStrings = AppStrings(
     language = AppLanguage.SINHALA,
     navStations = "නාලිකා",
     navAudioFx = "FX",
+    navMusic = "ගීත",
     navTimers = "Timers",
     navHelp = "උදව්",
     navSettings = "සැකසුම්",

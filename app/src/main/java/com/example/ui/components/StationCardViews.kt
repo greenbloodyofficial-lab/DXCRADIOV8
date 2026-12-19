@@ -71,16 +71,12 @@ import com.example.data.model.StationCategory
 import com.example.data.model.StationEntity
 import com.example.data.model.StationLayoutMode
 import com.example.ui.theme.BufferingAmber
-import com.example.ui.theme.GlassBaseLow
-import com.example.ui.theme.GlassRimSoft
 import com.example.ui.theme.JetBrainsMonoFamily
 import com.example.ui.theme.LiveRed
 import com.example.ui.theme.LocalAppStrings
+import com.example.ui.theme.LocalGlassColors
 import com.example.ui.theme.LocalNeonPalette
 import com.example.ui.theme.SuccessGreen
-import com.example.ui.theme.TextMuted
-import com.example.ui.theme.TextPrimary
-import com.example.ui.theme.TextSecondary
 
 val orderedStationLayoutModes: List<StationLayoutMode> = listOf(
     StationLayoutMode.LIST_1,
@@ -118,6 +114,7 @@ fun StationLayoutSegmentedBar(
     testTagPrefix: String = "layout_seg"
 ) {
     val neon = LocalNeonPalette.current
+    val glass = LocalGlassColors.current
     val strings = LocalAppStrings.current
     val modes = orderedStationLayoutModes
     val selectedIndex = modes.indexOf(currentMode).coerceAtLeast(0)
@@ -155,14 +152,21 @@ fun StationLayoutSegmentedBar(
                         scaleY = 1f - (stretchX - 1f) * 0.22f
                     }
                     .clip(CircleShape)
-                    .background(Color.White.copy(alpha = 0.14f))
+                    .background(
+                        if (glass.isAmoled) Color.Transparent
+                        else if (glass.isLight) neon.primary.copy(alpha = 0.14f)
+                        else Color.White.copy(alpha = 0.14f)
+                    )
                     .border(
-                        width = 0.75.dp,
+                        width = if (glass.isAmoled) 1.0.dp else 0.75.dp,
                         brush = Brush.verticalGradient(
-                            colors = listOf(
-                                Color.White.copy(alpha = 0.36f),
-                                Color.White.copy(alpha = 0.08f)
-                            )
+                            colors = if (glass.isAmoled) {
+                                listOf(Color.White.copy(alpha = 0.90f), Color.White.copy(alpha = 0.45f))
+                            } else if (glass.isLight) {
+                                listOf(neon.primary.copy(alpha = 0.50f), neon.primary.copy(alpha = 0.20f))
+                            } else {
+                                listOf(Color.White.copy(alpha = 0.36f), Color.White.copy(alpha = 0.08f))
+                            }
                         ),
                         shape = CircleShape
                     )
@@ -207,13 +211,13 @@ fun StationLayoutSegmentedBar(
                             Icon(
                                 imageVector = layoutModeIcon(mode),
                                 contentDescription = strings.layoutLabel(mode),
-                                tint = if (selected) neon.primary else TextSecondary,
+                                tint = if (selected) neon.primary else glass.textSecondary,
                                 modifier = Modifier.size(15.dp)
                             )
                             Spacer(modifier = Modifier.width(3.dp))
                             Text(
                                 text = layoutModeShortLabel(mode),
-                                color = if (selected) TextPrimary else TextSecondary,
+                                color = if (selected) glass.textPrimary else glass.textSecondary,
                                 fontFamily = JetBrainsMonoFamily,
                                 fontSize = 11.sp,
                                 fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
@@ -247,6 +251,7 @@ fun StreamStatusMiniPill(
 ) {
     val strings = LocalAppStrings.current
     val neon = LocalNeonPalette.current
+    val glass = LocalGlassColors.current
     val missingLink = station.streamUrl.isBlank()
 
     val (label, color) = when {
@@ -254,12 +259,12 @@ fun StreamStatusMiniPill(
         hasError -> strings.statusOffline to LiveRed
         isBuffering -> strings.statusConnecting to neon.secondary
         isPlaying -> strings.statusOnAir to SuccessGreen
-        else -> "${station.bitrateKbps}k ${station.codec.uppercase().take(3)}" to TextMuted
+        else -> "${station.bitrateKbps}k ${station.codec.uppercase().take(3)}" to glass.textMuted
     }
 
     Surface(
         shape = CircleShape,
-        color = color.copy(alpha = if (isPlaying || hasError || missingLink) 0.20f else 0.12f),
+        color = if (glass.isAmoled) Color.Transparent else color.copy(alpha = if (isPlaying || hasError || missingLink) 0.20f else 0.12f),
         border = BorderStroke(
             width = 0.7.dp,
             color = color.copy(alpha = if (isPlaying || hasError || missingLink) 0.75f else 0.35f)
@@ -268,7 +273,7 @@ fun StreamStatusMiniPill(
     ) {
         Text(
             text = label,
-            color = if (isPlaying || hasError || missingLink) color else TextSecondary,
+            color = if (isPlaying || hasError || missingLink) color else glass.textSecondary,
             fontFamily = JetBrainsMonoFamily,
             fontSize = 8.sp,
             fontWeight = FontWeight.Bold,
@@ -294,6 +299,7 @@ fun RecentFavoritesStrip(
 ) {
     val strings = LocalAppStrings.current
     val neon = LocalNeonPalette.current
+    val glass = LocalGlassColors.current
 
     val combined = remember(recentStations, favoriteStations) {
         val seen = mutableSetOf<String>()
@@ -326,7 +332,7 @@ fun RecentFavoritesStrip(
             )
             Text(
                 text = strings.recentFavoritesTitle,
-                color = TextPrimary,
+                color = glass.textPrimary,
                 fontSize = 12.sp,
                 fontWeight = FontWeight.Bold
             )
@@ -367,7 +373,7 @@ fun RecentFavoritesStrip(
                         ) {
                             Text(
                                 text = station.nameSinhala,
-                                color = TextPrimary,
+                                color = glass.textPrimary,
                                 fontSize = 11.sp,
                                 fontWeight = FontWeight.Bold,
                                 maxLines = 1,
@@ -385,7 +391,7 @@ fun RecentFavoritesStrip(
                                 )
                                 Text(
                                     text = if (isFavChip) strings.favoriteLabel else strings.recentLabel,
-                                    color = TextSecondary,
+                                    color = glass.textSecondary,
                                     fontSize = 9.sp,
                                     maxLines = 1
                                 )
@@ -412,6 +418,7 @@ fun Compact4StationTile(
     modifier: Modifier = Modifier
 ) {
     val neon = LocalNeonPalette.current
+    val glass = LocalGlassColors.current
     val catColor = categoryAccentColor(station)
     val missingLink = station.streamUrl.isBlank()
 
@@ -467,7 +474,7 @@ fun Compact4StationTile(
             ) {
                 Text(
                     text = station.nameSinhala,
-                    color = TextPrimary,
+                    color = glass.textPrimary,
                     fontSize = 10.5.sp,
                     lineHeight = 13.sp,
                     fontWeight = FontWeight.Bold,
@@ -533,6 +540,7 @@ fun Balanced3StationTile(
     onClick: () -> Unit,
     modifier: Modifier = Modifier
 ) {
+    val glass = LocalGlassColors.current
     val catColor = categoryAccentColor(station)
 
     LiquidGlassSurface(
@@ -576,7 +584,7 @@ fun Balanced3StationTile(
             ) {
                 Text(
                     text = station.nameSinhala,
-                    color = TextPrimary,
+                    color = glass.textPrimary,
                     fontSize = 11.5.sp,
                     lineHeight = 13.5.sp,
                     fontWeight = FontWeight.Bold,
@@ -630,6 +638,7 @@ fun Detailed2StationCard(
     modifier: Modifier = Modifier
 ) {
     val neon = LocalNeonPalette.current
+    val glass = LocalGlassColors.current
     val categoryColor = categoryAccentColor(station)
 
     LiquidGlassSurface(
@@ -694,7 +703,7 @@ fun Detailed2StationCard(
                                 Icon(
                                     imageVector = Icons.Default.DeleteOutline,
                                     contentDescription = "Delete Custom Channel",
-                                    tint = TextSecondary,
+                                    tint = glass.textSecondary,
                                     modifier = Modifier.size(18.dp)
                                 )
                             }
@@ -703,7 +712,7 @@ fun Detailed2StationCard(
                                 Icon(
                                     imageVector = Icons.Default.Share,
                                     contentDescription = "Share Channel",
-                                    tint = TextSecondary,
+                                    tint = glass.textSecondary,
                                     modifier = Modifier.size(17.dp)
                                 )
                             }
@@ -715,7 +724,7 @@ fun Detailed2StationCard(
                             Icon(
                                 imageVector = if (station.isFavorite) Icons.Default.Favorite else Icons.Default.FavoriteBorder,
                                 contentDescription = "Favorite",
-                                tint = if (station.isFavorite) LiveRed else TextSecondary,
+                                tint = if (station.isFavorite) LiveRed else glass.textSecondary,
                                 modifier = Modifier.size(19.dp)
                             )
                         }
@@ -726,7 +735,7 @@ fun Detailed2StationCard(
             Column(modifier = Modifier.fillMaxWidth()) {
                 Text(
                     text = station.nameSinhala,
-                    color = TextPrimary,
+                    color = glass.textPrimary,
                     fontSize = 14.sp,
                     fontWeight = FontWeight.SemiBold,
                     maxLines = 1,
@@ -735,7 +744,7 @@ fun Detailed2StationCard(
                 Spacer(modifier = Modifier.height(2.dp))
                 Text(
                     text = if (isCurrent && !programText.isNullOrBlank()) programText else station.frequency,
-                    color = if (isCurrent && !programText.isNullOrBlank()) neon.primary else TextSecondary,
+                    color = if (isCurrent && !programText.isNullOrBlank()) neon.primary else glass.textSecondary,
                     fontFamily = JetBrainsMonoFamily,
                     fontSize = 10.sp,
                     maxLines = 1,
@@ -790,6 +799,7 @@ fun List1StationRow(
     modifier: Modifier = Modifier
 ) {
     val neon = LocalNeonPalette.current
+    val glass = LocalGlassColors.current
     val catColor = categoryAccentColor(station)
 
     LiquidGlassSurface(
@@ -823,7 +833,7 @@ fun List1StationRow(
             ) {
                 Text(
                     text = station.nameSinhala,
-                    color = TextPrimary,
+                    color = glass.textPrimary,
                     fontSize = 14.5.sp,
                     fontWeight = FontWeight.SemiBold,
                     maxLines = 1,
@@ -836,7 +846,7 @@ fun List1StationRow(
                 ) {
                     Text(
                         text = if (isCurrent && !programText.isNullOrBlank()) programText else station.frequency,
-                        color = if (isCurrent && !programText.isNullOrBlank()) neon.primary else TextSecondary,
+                        color = if (isCurrent && !programText.isNullOrBlank()) neon.primary else glass.textSecondary,
                         fontFamily = JetBrainsMonoFamily,
                         fontSize = 10.sp,
                         maxLines = 1,
@@ -859,7 +869,7 @@ fun List1StationRow(
                 Icon(
                     imageVector = if (station.isFavorite) Icons.Default.Favorite else Icons.Default.FavoriteBorder,
                     contentDescription = "Favorite",
-                    tint = if (station.isFavorite) LiveRed else TextSecondary,
+                    tint = if (station.isFavorite) LiveRed else glass.textSecondary,
                     modifier = Modifier.size(20.dp)
                 )
             }
@@ -867,15 +877,15 @@ fun List1StationRow(
             Surface(
                 onClick = onClick,
                 shape = CircleShape,
-                color = if (isPlaying) neon.primary else GlassBaseLow,
-                border = BorderStroke(1.dp, if (isPlaying) neon.primary else GlassRimSoft),
+                color = if (isPlaying) neon.primary else glass.chipContainer,
+                border = BorderStroke(1.dp, if (isPlaying) neon.primary else glass.rimSoft),
                 modifier = Modifier.size(48.dp)
             ) {
                 Box(contentAlignment = Alignment.Center) {
                     Icon(
                         imageVector = if (isPlaying) Icons.Default.Pause else Icons.Default.PlayArrow,
                         contentDescription = if (isPlaying) "Pause" else "Play",
-                        tint = if (isPlaying) Color.Black else neon.primary,
+                        tint = if (isPlaying) glass.onAccent else neon.primary,
                         modifier = Modifier.size(22.dp)
                     )
                 }
@@ -971,6 +981,7 @@ fun LayoutModePickerDialog(
     onDismiss: () -> Unit
 ) {
     val neon = LocalNeonPalette.current
+    val glass = LocalGlassColors.current
     val strings = LocalAppStrings.current
 
     Dialog(onDismissRequest = onDismiss) {
@@ -988,14 +999,14 @@ fun LayoutModePickerDialog(
             ) {
                 Text(
                     text = strings.layoutPickerTitle,
-                    color = TextPrimary,
+                    color = glass.textPrimary,
                     fontSize = 17.sp,
                     fontWeight = FontWeight.Bold
                 )
                 if (strings.layoutPickerSubtitle.isNotBlank()) {
                     Text(
                         text = strings.layoutPickerSubtitle,
-                        color = TextSecondary,
+                        color = glass.textSecondary,
                         fontSize = 11.5.sp
                     )
                 }
@@ -1012,13 +1023,13 @@ fun LayoutModePickerDialog(
                         },
                         interactionSource = interactionSource,
                         shape = RoundedCornerShape(16.dp),
-                        color = if (selected) neon.primary.copy(alpha = 0.18f) else GlassBaseLow,
+                        color = if (selected) neon.primary.copy(alpha = if (glass.isAmoled) 0.14f else 0.18f) else glass.chipContainer,
                         border = BorderStroke(
                             width = if (selected) 1.4.dp else 0.9.dp,
                             brush = if (selected) {
                                 Brush.linearGradient(listOf(neon.primary, neon.secondary))
                             } else {
-                                Brush.linearGradient(listOf(GlassRimSoft, GlassRimSoft))
+                                Brush.linearGradient(listOf(glass.rimSoft, glass.rimSoft))
                             }
                         ),
                         modifier = Modifier
@@ -1035,13 +1046,13 @@ fun LayoutModePickerDialog(
                             Icon(
                                 imageVector = layoutModeIcon(mode),
                                 contentDescription = strings.layoutLabel(mode),
-                                tint = if (selected) neon.primary else TextSecondary,
+                                tint = if (selected) neon.primary else glass.textSecondary,
                                 modifier = Modifier.size(22.dp)
                             )
                             Spacer(modifier = Modifier.width(12.dp))
                             Text(
                                 text = strings.layoutLabel(mode),
-                                color = TextPrimary,
+                                color = glass.textPrimary,
                                 fontSize = 13.5.sp,
                                 fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
                                 modifier = Modifier.weight(1f)

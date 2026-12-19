@@ -1,10 +1,9 @@
 package com.example.ui.screens
 
-import android.net.Uri
-import androidx.activity.compose.rememberLauncherForActivityResult
-import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -12,6 +11,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -20,6 +20,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -34,8 +35,6 @@ import androidx.compose.material.icons.filled.DeleteOutline
 import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.FolderOpen
 import androidx.compose.material.icons.filled.Forward10
-import androidx.compose.material.icons.filled.LibraryMusic
-import androidx.compose.material.icons.filled.MusicNote
 import androidx.compose.material.icons.filled.Pause
 import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.Radio
@@ -44,8 +43,6 @@ import androidx.compose.material.icons.filled.Remove
 import androidx.compose.material.icons.filled.Replay10
 import androidx.compose.material.icons.filled.Schedule
 import androidx.compose.material.icons.filled.Share
-import androidx.compose.material.icons.filled.SkipNext
-import androidx.compose.material.icons.filled.SkipPrevious
 import androidx.compose.material.icons.filled.Stop
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
@@ -75,6 +72,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
@@ -82,22 +80,19 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import com.example.data.model.LocalAudioTrackEntity
 import com.example.data.model.RadioAlarmEntity
 import com.example.data.model.RecordedClipEntity
 import com.example.data.model.ScheduledRecordingEntity
 import com.example.data.model.StationEntity
+import com.example.player.NetworkUsageHelper
 import com.example.ui.RadioMainUiState
 import com.example.ui.components.LiquidGlassSectionHeader
 import com.example.ui.components.LiquidGlassSurface
-import com.example.ui.theme.DeepVoid
-import com.example.ui.theme.GlassBaseLow
+import com.example.ui.components.scrollItemFluidMotion
 import com.example.ui.theme.JetBrainsMonoFamily
 import com.example.ui.theme.LiveRed
+import com.example.ui.theme.LocalGlassColors
 import com.example.ui.theme.LocalNeonPalette
-import com.example.ui.theme.TextMuted
-import com.example.ui.theme.TextPrimary
-import com.example.ui.theme.TextSecondary
 
 private val dayLabels = listOf("Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun")
 
@@ -108,15 +103,13 @@ fun LibraryAndAlarmsScreen(
     onAddSleepMinutes: (Int) -> Unit,
     onCancelSleepTimer: () -> Unit,
     onToggleRecording: () -> Unit,
+    onPauseRecording: () -> Unit,
+    onResumeRecording: () -> Unit,
+    onStopRecording: () -> Unit,
     onPlayRecording: (RecordedClipEntity) -> Unit,
-    onPlayLocalTrack: (LocalAudioTrackEntity) -> Unit,
-    onImportLocalAudio: (List<Uri>) -> Unit,
-    onDeleteLocalTrack: (LocalAudioTrackEntity) -> Unit,
     onToggleClipPlayPause: () -> Unit,
     onSeekClipTo: (Long) -> Unit,
     onSeekClipBy: (Long) -> Unit,
-    onNextLocalTrack: () -> Unit,
-    onPrevLocalTrack: () -> Unit,
     onResumeLiveRadio: () -> Unit,
     onStopClipOnly: () -> Unit,
     onRenameRecording: (RecordedClipEntity, String) -> Unit,
@@ -133,6 +126,8 @@ fun LibraryAndAlarmsScreen(
     modifier: Modifier = Modifier
 ) {
     val neon = LocalNeonPalette.current
+    val glass = LocalGlassColors.current
+    val listState = rememberLazyListState()
     var showAddAlarmDialog by remember { mutableStateOf(false) }
     var showAddAutoRecordDialog by remember { mutableStateOf(false) }
     var clipToRename by remember { mutableStateOf<RecordedClipEntity?>(null) }
@@ -140,15 +135,10 @@ fun LibraryAndAlarmsScreen(
     var customHours by remember { mutableIntStateOf(0) }
     var customMinutes by remember { mutableIntStateOf(30) }
 
-    val audioPickerLauncher = rememberLauncherForActivityResult(
-        contract = ActivityResultContracts.OpenMultipleDocuments()
-    ) { uris ->
-        if (uris.isNotEmpty()) {
-            onImportLocalAudio(uris)
-        }
-    }
+    val recAccent = if (glass.isAmoled) Color.White else LiveRed
 
     LazyColumn(
+        state = listState,
         contentPadding = PaddingValues(
             start = 14.dp,
             end = 14.dp,
@@ -158,16 +148,19 @@ fun LibraryAndAlarmsScreen(
         verticalArrangement = Arrangement.spacedBy(14.dp),
         modifier = modifier.fillMaxSize()
     ) {
-        item {
+        // Header
+        item(key = "timers_header") {
             Row(
-                modifier = Modifier.fillMaxWidth(),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .scrollItemFluidMotion(listState, 0),
                 horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 Text(
                     text = "Timers",
                     style = MaterialTheme.typography.headlineMedium,
-                    color = TextPrimary,
+                    color = glass.textPrimary,
                     fontWeight = FontWeight.Bold,
                     modifier = Modifier.weight(1f)
                 )
@@ -175,20 +168,31 @@ fun LibraryAndAlarmsScreen(
                 OutlinedButton(
                     onClick = onOpenDhammaSchedule,
                     shape = CircleShape,
-                    border = BorderStroke(1.dp, Color(0xFFFFD60A).copy(alpha = 0.7f)),
-                    modifier = Modifier.testTag("timers_open_poya_button")
+                    border = BorderStroke(1.dp, if (glass.isAmoled) Color.White else Color(0xFFFFD60A).copy(alpha = 0.7f)),
+                    modifier = Modifier
+                        .defaultMinSize(minHeight = 48.dp)
+                        .testTag("timers_open_poya_button")
                 ) {
-                    Icon(Icons.Default.Brightness3, contentDescription = null, tint = Color(0xFFFFD60A), modifier = Modifier.size(16.dp))
-                    Spacer(modifier = Modifier.width(4.dp))
-                    Text("Poya", color = TextPrimary, fontSize = 12.sp)
+                    Icon(
+                        Icons.Default.Brightness3,
+                        contentDescription = null,
+                        tint = if (glass.isAmoled) Color.White else Color(0xFFFFD60A),
+                        modifier = Modifier.size(16.dp)
+                    )
+                    Spacer(modifier = Modifier.width(5.dp))
+                    Text("Poya", color = glass.textPrimary, fontSize = 12.sp)
                 }
             }
         }
 
-        // Custom Hours + Minutes Sleep Timer Card
-        item {
+        // Sleep Timer Card (Preserving the praised Sleep Timer layout!)
+        item(key = "sleep_timer_card") {
             val remaining = uiState.playback.sleepTimerRemainingSec
-            LiquidGlassSurface(isHighlighted = remaining != null) {
+            LiquidGlassSurface(
+                isHighlighted = remaining != null,
+                shape = RoundedCornerShape(24.dp),
+                modifier = Modifier.scrollItemFluidMotion(listState, 1)
+            ) {
                 Column(modifier = Modifier.padding(14.dp)) {
                     Row(
                         modifier = Modifier.fillMaxWidth(),
@@ -199,14 +203,14 @@ fun LibraryAndAlarmsScreen(
                             Icon(Icons.Default.Bedtime, contentDescription = null, tint = neon.primary, modifier = Modifier.size(20.dp))
                             Spacer(modifier = Modifier.width(8.dp))
                             Column {
-                                Text("Sleep Timer (Hours & Minutes)", color = TextPrimary, fontWeight = FontWeight.Bold, fontSize = 15.sp)
+                                Text("Sleep Timer", color = glass.textPrimary, fontWeight = FontWeight.Bold, fontSize = 15.sp)
                                 Text(
                                     text = if (remaining != null) {
-                                        "Stopping in ${formatSeconds(remaining)} (smooth fade-out)"
+                                        "Stopping in ${formatSeconds(remaining)}"
                                     } else {
-                                        "Set any custom hours and minutes"
+                                        "Hours & minutes"
                                     },
-                                    color = if (remaining != null) neon.primary else TextSecondary,
+                                    color = if (remaining != null) neon.primary else glass.textSecondary,
                                     fontSize = 12.sp
                                 )
                             }
@@ -225,7 +229,7 @@ fun LibraryAndAlarmsScreen(
                                     onClick = onCancelSleepTimer,
                                     modifier = Modifier.testTag("cancel_sleep_timer_btn")
                                 ) {
-                                    Text("Cancel", color = LiveRed, fontSize = 12.sp)
+                                    Text("Cancel", color = recAccent, fontSize = 12.sp)
                                 }
                             }
                         }
@@ -246,7 +250,7 @@ fun LibraryAndAlarmsScreen(
                                 modifier = Modifier.padding(8.dp),
                                 horizontalAlignment = Alignment.CenterHorizontally
                             ) {
-                                Text("HOURS", color = TextMuted, fontFamily = JetBrainsMonoFamily, fontSize = 10.sp)
+                                Text("HOURS", color = glass.textMuted, fontFamily = JetBrainsMonoFamily, fontSize = 10.sp)
                                 Row(
                                     verticalAlignment = Alignment.CenterVertically,
                                     horizontalArrangement = Arrangement.SpaceBetween,
@@ -256,7 +260,7 @@ fun LibraryAndAlarmsScreen(
                                         onClick = { customHours = (customHours - 1).coerceAtLeast(0) },
                                         modifier = Modifier.testTag("sleep_hours_minus")
                                     ) {
-                                        Icon(Icons.Default.Remove, contentDescription = "Decrease hours", tint = TextPrimary, modifier = Modifier.size(18.dp))
+                                        Icon(Icons.Default.Remove, contentDescription = "Decrease hours", tint = glass.textPrimary, modifier = Modifier.size(18.dp))
                                     }
                                     Text(
                                         text = "${customHours}h",
@@ -269,7 +273,7 @@ fun LibraryAndAlarmsScreen(
                                         onClick = { customHours = (customHours + 1).coerceAtMost(24) },
                                         modifier = Modifier.testTag("sleep_hours_plus")
                                     ) {
-                                        Icon(Icons.Default.Add, contentDescription = "Increase hours", tint = TextPrimary, modifier = Modifier.size(18.dp))
+                                        Icon(Icons.Default.Add, contentDescription = "Increase hours", tint = glass.textPrimary, modifier = Modifier.size(18.dp))
                                     }
                                 }
                             }
@@ -283,19 +287,17 @@ fun LibraryAndAlarmsScreen(
                                 modifier = Modifier.padding(8.dp),
                                 horizontalAlignment = Alignment.CenterHorizontally
                             ) {
-                                Text("MINUTES", color = TextMuted, fontFamily = JetBrainsMonoFamily, fontSize = 10.sp)
+                                Text("MINUTES", color = glass.textMuted, fontFamily = JetBrainsMonoFamily, fontSize = 10.sp)
                                 Row(
                                     verticalAlignment = Alignment.CenterVertically,
                                     horizontalArrangement = Arrangement.SpaceBetween,
                                     modifier = Modifier.fillMaxWidth()
                                 ) {
                                     IconButton(
-                                        onClick = {
-                                            customMinutes = if (customMinutes >= 5) customMinutes - 5 else 55
-                                        },
+                                        onClick = { customMinutes = if (customMinutes >= 5) customMinutes - 5 else 55 },
                                         modifier = Modifier.testTag("sleep_minutes_minus")
                                     ) {
-                                        Icon(Icons.Default.Remove, contentDescription = "Decrease minutes", tint = TextPrimary, modifier = Modifier.size(18.dp))
+                                        Icon(Icons.Default.Remove, contentDescription = "Decrease minutes", tint = glass.textPrimary, modifier = Modifier.size(18.dp))
                                     }
                                     Text(
                                         text = "${customMinutes}m",
@@ -305,12 +307,10 @@ fun LibraryAndAlarmsScreen(
                                         fontWeight = FontWeight.Bold
                                     )
                                     IconButton(
-                                        onClick = {
-                                            customMinutes = (customMinutes + 5) % 60
-                                        },
+                                        onClick = { customMinutes = (customMinutes + 5) % 60 },
                                         modifier = Modifier.testTag("sleep_minutes_plus")
                                     ) {
-                                        Icon(Icons.Default.Add, contentDescription = "Increase minutes", tint = TextPrimary, modifier = Modifier.size(18.dp))
+                                        Icon(Icons.Default.Add, contentDescription = "Increase minutes", tint = glass.textPrimary, modifier = Modifier.size(18.dp))
                                     }
                                 }
                             }
@@ -327,21 +327,26 @@ fun LibraryAndAlarmsScreen(
                         OutlinedButton(
                             onClick = { customMinutes = (customMinutes + 1) % 60 },
                             shape = CircleShape,
-                            border = BorderStroke(1.dp, neon.secondary.copy(alpha = 0.5f))
+                            border = BorderStroke(1.dp, glass.rimBright),
+                            modifier = Modifier.defaultMinSize(minHeight = 48.dp)
                         ) {
-                            Text("+1 min", color = TextPrimary, fontSize = 12.sp)
+                            Text("+1 min", color = glass.textPrimary, fontSize = 12.sp)
                         }
                         Button(
                             onClick = { onStartSleepTimer(customHours * 60 + customMinutes) },
                             enabled = (customHours * 60 + customMinutes) > 0,
                             shape = CircleShape,
-                            colors = ButtonDefaults.buttonColors(containerColor = neon.primary, contentColor = Color.Black),
+                            colors = ButtonDefaults.buttonColors(
+                                containerColor = if (glass.isAmoled) Color.White else neon.primary,
+                                contentColor = glass.onAccent
+                            ),
                             modifier = Modifier
                                 .weight(1f)
+                                .defaultMinSize(minHeight = 48.dp)
                                 .testTag("start_custom_sleep_timer_btn")
                         ) {
                             Text(
-                                text = "Start ${customHours}h ${customMinutes}m Timer",
+                                text = "Start ${customHours}h ${customMinutes}m",
                                 fontWeight = FontWeight.Bold,
                                 fontSize = 13.sp
                             )
@@ -360,18 +365,21 @@ fun LibraryAndAlarmsScreen(
                             Surface(
                                 onClick = { onStartSleepTimer(mins) },
                                 shape = CircleShape,
-                                color = GlassBaseLow,
-                                border = BorderStroke(1.dp, neon.primary.copy(alpha = 0.4f)),
-                                modifier = Modifier.testTag("sleep_timer_${mins}_min")
+                                color = glass.chipContainer,
+                                border = BorderStroke(0.9.dp, glass.rimSoft),
+                                modifier = Modifier
+                                    .defaultMinSize(minHeight = 48.dp)
+                                    .testTag("sleep_timer_${mins}_min")
                             ) {
-                                Text(
-                                    text = label,
-                                    color = TextPrimary,
-                                    fontFamily = JetBrainsMonoFamily,
-                                    fontSize = 12.sp,
-                                    fontWeight = FontWeight.SemiBold,
-                                    modifier = Modifier.padding(horizontal = 14.dp, vertical = 10.dp)
-                                )
+                                Box(contentAlignment = Alignment.Center, modifier = Modifier.padding(horizontal = 14.dp)) {
+                                    Text(
+                                        text = label,
+                                        color = glass.textPrimary,
+                                        fontFamily = JetBrainsMonoFamily,
+                                        fontSize = 12.sp,
+                                        fontWeight = FontWeight.SemiBold
+                                    )
+                                }
                             }
                         }
                     }
@@ -379,116 +387,238 @@ fun LibraryAndAlarmsScreen(
             }
         }
 
-        // Scheduled Auto-Record Section
-        item {
-            LiquidGlassSectionHeader(
-                title = "Scheduled Auto-Record (${uiState.scheduledRecordings.size})",
-                subtitle = "Record programs automatically to Downloads/Radio",
-                trailing = {
-                    Button(
-                        onClick = { showAddAutoRecordDialog = true },
-                        colors = ButtonDefaults.buttonColors(containerColor = LiveRed, contentColor = Color.White),
-                        shape = CircleShape,
-                        modifier = Modifier.testTag("add_scheduled_record_button")
-                    ) {
-                        Icon(Icons.Default.Schedule, contentDescription = null, modifier = Modifier.size(16.dp))
-                        Spacer(modifier = Modifier.width(6.dp))
-                        Text("Schedule", fontWeight = FontWeight.Bold, fontSize = 12.sp)
-                    }
-                }
-            )
-        }
-
-        if (uiState.scheduledRecordings.isEmpty()) {
-            item {
-                LiquidGlassSurface {
+        // Redesigned Live Recording Studio Card (with Record / Pause / Resume / Stop!)
+        item(key = "live_recording_studio") {
+            val isRec = uiState.playback.isRecording
+            val isPaused = uiState.playback.isRecordingPaused
+            LiquidGlassSurface(
+                isHighlighted = isRec,
+                shape = RoundedCornerShape(24.dp),
+                modifier = Modifier.scrollItemFluidMotion(listState, 2)
+            ) {
+                Column(
+                    modifier = Modifier.padding(14.dp),
+                    verticalArrangement = Arrangement.spacedBy(12.dp)
+                ) {
                     Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(14.dp),
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
                         verticalAlignment = Alignment.CenterVertically
                     ) {
-                        Icon(Icons.Default.Schedule, contentDescription = null, tint = LiveRed, modifier = Modifier.size(26.dp))
-                        Spacer(modifier = Modifier.width(12.dp))
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Box(
+                                modifier = Modifier
+                                    .size(36.dp)
+                                    .clip(CircleShape)
+                                    .background(if (glass.isAmoled) Color.Black else recAccent.copy(alpha = 0.14f))
+                                    .border(0.9.dp, recAccent.copy(alpha = if (isRec) 0.95f else 0.45f), CircleShape),
+                                contentAlignment = Alignment.Center
+                            ) {
+                                Icon(Icons.Default.RadioButtonChecked, contentDescription = null, tint = recAccent, modifier = Modifier.size(18.dp))
+                            }
+                            Spacer(modifier = Modifier.width(10.dp))
+                            Column {
+                                Text("Live Recorder", color = glass.textPrimary, fontWeight = FontWeight.Bold, fontSize = 15.sp)
+                                Text(
+                                    text = when {
+                                        isRec && isPaused -> "Paused • ${uiState.playback.recordingStationName.orEmpty()}"
+                                        isRec -> "Recording • ${uiState.playback.recordingStationName.orEmpty()}"
+                                        else -> "Downloads/Radio"
+                                    },
+                                    color = if (isRec) neon.primary else glass.textSecondary,
+                                    fontSize = 11.5.sp,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis
+                                )
+                            }
+                        }
+
                         Text(
-                            text = "Tap 'Schedule' to auto-record daily Pirith or shows while you're away.",
-                            color = TextSecondary,
-                            fontSize = 12.sp
+                            text = formatSeconds(uiState.playback.recordingSeconds),
+                            color = if (isRec) recAccent else glass.textMuted,
+                            fontFamily = JetBrainsMonoFamily,
+                            fontWeight = FontWeight.Bold,
+                            fontSize = 20.sp
                         )
+                    }
+
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        if (!isRec) {
+                            Button(
+                                onClick = onToggleRecording,
+                                shape = CircleShape,
+                                colors = ButtonDefaults.buttonColors(
+                                    containerColor = if (glass.isAmoled) Color.White else LiveRed,
+                                    contentColor = if (glass.isAmoled) Color.Black else Color.White
+                                ),
+                                modifier = Modifier
+                                    .weight(1.3f)
+                                    .defaultMinSize(minHeight = 48.dp)
+                                    .testTag("library_record_toggle")
+                            ) {
+                                Icon(Icons.Default.RadioButtonChecked, contentDescription = null, modifier = Modifier.size(17.dp))
+                                Spacer(modifier = Modifier.width(6.dp))
+                                Text("Record", fontWeight = FontWeight.Bold, fontSize = 13.sp)
+                            }
+                            OutlinedButton(
+                                onClick = { showAddAutoRecordDialog = true },
+                                shape = CircleShape,
+                                border = BorderStroke(1.dp, glass.rimBright),
+                                modifier = Modifier
+                                    .weight(1f)
+                                    .defaultMinSize(minHeight = 48.dp)
+                                    .testTag("add_scheduled_record_button")
+                            ) {
+                                Icon(Icons.Default.Schedule, contentDescription = null, tint = neon.primary, modifier = Modifier.size(16.dp))
+                                Spacer(modifier = Modifier.width(5.dp))
+                                Text("Schedule", color = glass.textPrimary, fontSize = 12.sp)
+                            }
+                        } else {
+                            // Dedicated Pause / Unpause (Resume) button!
+                            OutlinedButton(
+                                onClick = { if (isPaused) onResumeRecording() else onPauseRecording() },
+                                shape = CircleShape,
+                                border = BorderStroke(1.1.dp, if (glass.isAmoled) Color.White else neon.primary),
+                                modifier = Modifier
+                                    .weight(1f)
+                                    .defaultMinSize(minHeight = 48.dp)
+                                    .testTag("recording_pause_resume_btn")
+                            ) {
+                                Icon(
+                                    imageVector = if (isPaused) Icons.Default.PlayArrow else Icons.Default.Pause,
+                                    contentDescription = if (isPaused) "Resume Recording" else "Pause Recording",
+                                    tint = neon.primary,
+                                    modifier = Modifier.size(18.dp)
+                                )
+                                Spacer(modifier = Modifier.width(5.dp))
+                                Text(
+                                    text = if (isPaused) "Resume" else "Pause",
+                                    color = glass.textPrimary,
+                                    fontWeight = FontWeight.SemiBold,
+                                    fontSize = 13.sp
+                                )
+                            }
+
+                            // Dedicated Stop & Save button!
+                            Button(
+                                onClick = onStopRecording,
+                                shape = CircleShape,
+                                colors = ButtonDefaults.buttonColors(
+                                    containerColor = if (glass.isAmoled) Color.White else LiveRed,
+                                    contentColor = if (glass.isAmoled) Color.Black else Color.White
+                                ),
+                                modifier = Modifier
+                                    .weight(1f)
+                                    .defaultMinSize(minHeight = 48.dp)
+                                    .testTag("recording_stop_btn")
+                            ) {
+                                Icon(Icons.Default.Stop, contentDescription = "Stop Recording", modifier = Modifier.size(18.dp))
+                                Spacer(modifier = Modifier.width(5.dp))
+                                Text("Stop & Save", fontWeight = FontWeight.Bold, fontSize = 13.sp)
+                            }
+                        }
                     }
                 }
             }
-        } else {
+        }
+
+        // Scheduled Auto-Recordings (compact chips/cards)
+        if (uiState.scheduledRecordings.isNotEmpty()) {
+            item(key = "scheduled_rec_header") {
+                LiquidGlassSectionHeader(title = "Auto-Record Schedules (${uiState.scheduledRecordings.size})")
+            }
             items(uiState.scheduledRecordings, key = { "sched_${it.id}" }) { sched ->
-                LiquidGlassSurface(isHighlighted = sched.isEnabled) {
+                LiquidGlassSurface(isHighlighted = sched.isEnabled, shape = RoundedCornerShape(18.dp)) {
                     Row(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .padding(14.dp),
+                            .padding(horizontal = 14.dp, vertical = 10.dp),
                         verticalAlignment = Alignment.CenterVertically
                     ) {
                         Column(modifier = Modifier.weight(1f)) {
-                            Text(
-                                text = String.format("%02d:%02d • %dm", sched.hour, sched.minute, sched.durationMinutes),
-                                color = if (sched.isEnabled) LiveRed else TextMuted,
-                                fontFamily = JetBrainsMonoFamily,
-                                fontSize = 19.sp,
-                                fontWeight = FontWeight.Bold
-                            )
-                            Text(sched.stationName, color = TextPrimary, fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
+                            Row(verticalAlignment = Alignment.Bottom, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                Text(
+                                    text = String.format("%02d:%02d", sched.hour, sched.minute),
+                                    color = if (sched.isEnabled) recAccent else glass.textMuted,
+                                    fontFamily = JetBrainsMonoFamily,
+                                    fontSize = 21.sp,
+                                    fontWeight = FontWeight.Bold
+                                )
+                                Surface(
+                                    shape = CircleShape,
+                                    color = Color.Transparent,
+                                    border = BorderStroke(0.75.dp, glass.rimSoft)
+                                ) {
+                                    Text(
+                                        text = "${sched.durationMinutes}m",
+                                        color = glass.textSecondary,
+                                        fontFamily = JetBrainsMonoFamily,
+                                        fontSize = 10.sp,
+                                        modifier = Modifier.padding(horizontal = 7.dp, vertical = 2.dp)
+                                    )
+                                }
+                            }
+                            Text(sched.stationName, color = glass.textPrimary, fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
                             Text(
                                 text = "${sched.label} • ${formatRepeatDays(sched.repeatDaysMask)}",
-                                color = TextSecondary,
+                                color = glass.textSecondary,
                                 fontSize = 11.sp
                             )
                         }
                         IconButton(onClick = { onDeleteScheduledRecording(sched) }) {
-                            Icon(Icons.Default.DeleteOutline, contentDescription = "Delete Auto-Record", tint = TextSecondary, modifier = Modifier.size(20.dp))
+                            Icon(Icons.Default.DeleteOutline, contentDescription = "Delete Auto-Record", tint = glass.textSecondary, modifier = Modifier.size(20.dp))
                         }
                         Switch(
                             checked = sched.isEnabled,
                             onCheckedChange = { onToggleScheduledRecording(sched, it) },
-                            colors = SwitchDefaults.colors(checkedThumbColor = Color.White, checkedTrackColor = LiveRed)
+                            colors = SwitchDefaults.colors(checkedThumbColor = glass.onAccent, checkedTrackColor = recAccent)
                         )
                     }
                 }
             }
         }
 
-        // Wake-Up Radio Alarms Section
-        item {
+        // Redesigned Wake-Up Radio Alarms Section (Modern crisp clock cards)
+        item(key = "alarms_header") {
             LiquidGlassSectionHeader(
-                title = "Wake-Up Radio Alarms (${uiState.alarms.size})",
-                subtitle = "Auto-play Pirith or Sinhala FM on schedule",
+                title = "Wake-Up Alarms (${uiState.alarms.size})",
                 trailing = {
                     Button(
                         onClick = { showAddAlarmDialog = true },
-                        colors = ButtonDefaults.buttonColors(containerColor = neon.primary, contentColor = Color.Black),
+                        colors = ButtonDefaults.buttonColors(
+                            containerColor = if (glass.isAmoled) Color.White else neon.primary,
+                            contentColor = glass.onAccent
+                        ),
                         shape = CircleShape,
-                        modifier = Modifier.testTag("add_alarm_button")
+                        modifier = Modifier
+                            .defaultMinSize(minHeight = 48.dp)
+                            .testTag("add_alarm_button")
                     ) {
-                        Icon(Icons.Default.AddAlarm, contentDescription = null, modifier = Modifier.size(17.dp))
-                        Spacer(modifier = Modifier.width(6.dp))
-                        Text("New Alarm", fontWeight = FontWeight.Bold, fontSize = 12.sp)
+                        Icon(Icons.Default.AddAlarm, contentDescription = null, modifier = Modifier.size(16.dp))
+                        Spacer(modifier = Modifier.width(5.dp))
+                        Text("New", fontWeight = FontWeight.Bold, fontSize = 12.sp)
                     }
                 }
             )
         }
 
         if (uiState.alarms.isEmpty()) {
-            item {
-                LiquidGlassSurface {
+            item(key = "alarms_empty") {
+                LiquidGlassSurface(shape = RoundedCornerShape(18.dp)) {
                     Row(
                         modifier = Modifier
                             .fillMaxWidth()
                             .padding(14.dp),
                         verticalAlignment = Alignment.CenterVertically
                     ) {
-                        Icon(Icons.Default.Alarm, contentDescription = null, tint = neon.secondary, modifier = Modifier.size(26.dp))
+                        Icon(Icons.Default.Alarm, contentDescription = null, tint = neon.secondary, modifier = Modifier.size(24.dp))
                         Spacer(modifier = Modifier.width(12.dp))
                         Text(
-                            text = "No alarms scheduled yet. Tap 'New Alarm' to wake up with Rangiri, Shraddha, or Hiru FM.",
-                            color = TextSecondary,
+                            text = "Tap 'New' to wake up with your favorite radio channel.",
+                            color = glass.textSecondary,
                             fontSize = 12.sp
                         )
                     }
@@ -496,42 +626,91 @@ fun LibraryAndAlarmsScreen(
             }
         } else {
             items(uiState.alarms, key = { "alarm_${it.id}" }) { alarm ->
-                LiquidGlassSurface(isHighlighted = alarm.isEnabled) {
-                    Row(
+                LiquidGlassSurface(
+                    isHighlighted = alarm.isEnabled,
+                    shape = RoundedCornerShape(22.dp)
+                ) {
+                    Column(
                         modifier = Modifier
                             .fillMaxWidth()
                             .padding(14.dp),
-                        verticalAlignment = Alignment.CenterVertically
+                        verticalArrangement = Arrangement.spacedBy(8.dp)
                     ) {
-                        Column(modifier = Modifier.weight(1f)) {
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
                             Text(
                                 text = String.format("%02d:%02d", alarm.hour, alarm.minute),
-                                color = if (alarm.isEnabled) neon.primary else TextMuted,
+                                color = if (alarm.isEnabled) glass.textPrimary else glass.textMuted,
                                 fontFamily = JetBrainsMonoFamily,
-                                fontSize = 24.sp,
+                                fontSize = 30.sp,
                                 fontWeight = FontWeight.Bold
                             )
-                            Text(alarm.stationName, color = TextPrimary, fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
-                            Text(formatRepeatDays(alarm.repeatDaysMask), color = TextSecondary, fontSize = 11.sp)
+                            Switch(
+                                checked = alarm.isEnabled,
+                                onCheckedChange = { onToggleAlarm(alarm, it) },
+                                colors = SwitchDefaults.colors(
+                                    checkedThumbColor = glass.onAccent,
+                                    checkedTrackColor = neon.primary
+                                )
+                            )
                         }
-                        IconButton(onClick = { onDeleteAlarm(alarm) }) {
-                            Icon(Icons.Default.DeleteOutline, contentDescription = "Delete Alarm", tint = TextSecondary, modifier = Modifier.size(20.dp))
+
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(6.dp),
+                                modifier = Modifier.weight(1f)
+                            ) {
+                                Surface(
+                                    shape = CircleShape,
+                                    color = if (glass.isAmoled) Color.Black else glass.chipContainer,
+                                    border = BorderStroke(0.75.dp, if (alarm.isEnabled) neon.primary.copy(alpha = 0.7f) else glass.rimSoft)
+                                ) {
+                                    Row(
+                                        modifier = Modifier.padding(horizontal = 9.dp, vertical = 4.dp),
+                                        verticalAlignment = Alignment.CenterVertically
+                                    ) {
+                                        Icon(Icons.Default.Radio, contentDescription = null, tint = neon.primary, modifier = Modifier.size(13.dp))
+                                        Spacer(modifier = Modifier.width(5.dp))
+                                        Text(
+                                            text = alarm.stationName,
+                                            color = glass.textPrimary,
+                                            fontSize = 11.5.sp,
+                                            fontWeight = FontWeight.SemiBold,
+                                            maxLines = 1,
+                                            overflow = TextOverflow.Ellipsis
+                                        )
+                                    }
+                                }
+                                Text(
+                                    text = formatRepeatDays(alarm.repeatDaysMask),
+                                    color = glass.textSecondary,
+                                    fontSize = 11.sp,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis
+                                )
+                            }
+                            IconButton(onClick = { onDeleteAlarm(alarm) }) {
+                                Icon(Icons.Default.DeleteOutline, contentDescription = "Delete Alarm", tint = glass.textSecondary, modifier = Modifier.size(19.dp))
+                            }
                         }
-                        Switch(
-                            checked = alarm.isEnabled,
-                            onCheckedChange = { onToggleAlarm(alarm, it) },
-                            colors = SwitchDefaults.colors(checkedThumbColor = Color.Black, checkedTrackColor = neon.primary)
-                        )
                     }
                 }
             }
         }
 
-        // Independent In-App Offline Player Card (Serves BOTH Recorded Clips & Local MP3s!)
-        item {
+        // Inline Recorded Clip Player (when user plays a saved recording)
+        item(key = "clip_player_card") {
             val clipState = uiState.clipPlayback
-            AnimatedVisibility(visible = clipState.activeClipId != null || clipState.activeTrackId != null) {
-                LiquidGlassSurface(isHighlighted = true) {
+            AnimatedVisibility(visible = clipState.activeClipId != null) {
+                LiquidGlassSurface(isHighlighted = true, shape = RoundedCornerShape(22.dp)) {
                     Column(modifier = Modifier.padding(14.dp)) {
                         Row(
                             modifier = Modifier.fillMaxWidth(),
@@ -540,7 +719,7 @@ fun LibraryAndAlarmsScreen(
                         ) {
                             Column(modifier = Modifier.weight(1f)) {
                                 Text(
-                                    text = if (clipState.isLocalTrack) "LOCAL AUDIO PLAYER" else "RECORDING PLAYER",
+                                    text = "PLAYING RECORDING",
                                     color = neon.primary,
                                     fontFamily = JetBrainsMonoFamily,
                                     fontSize = 10.sp,
@@ -548,7 +727,7 @@ fun LibraryAndAlarmsScreen(
                                 )
                                 Text(
                                     text = clipState.title.orEmpty(),
-                                    color = TextPrimary,
+                                    color = glass.textPrimary,
                                     fontSize = 14.sp,
                                     fontWeight = FontWeight.Bold,
                                     maxLines = 1,
@@ -556,12 +735,8 @@ fun LibraryAndAlarmsScreen(
                                 )
                             }
                             IconButton(onClick = onStopClipOnly) {
-                                Icon(Icons.Default.Close, contentDescription = "Close Audio Player", tint = TextSecondary, modifier = Modifier.size(20.dp))
+                                Icon(Icons.Default.Close, contentDescription = "Close Clip Player", tint = glass.textSecondary, modifier = Modifier.size(20.dp))
                             }
-                        }
-
-                        if (clipState.errorMessage != null) {
-                            Text(clipState.errorMessage, color = LiveRed, fontSize = 12.sp, modifier = Modifier.padding(top = 4.dp))
                         }
 
                         val maxMs = clipState.durationMs.coerceAtLeast(1000L)
@@ -572,61 +747,44 @@ fun LibraryAndAlarmsScreen(
                             colors = SliderDefaults.colors(
                                 thumbColor = neon.primary,
                                 activeTrackColor = neon.primary,
-                                inactiveTrackColor = Color.White.copy(alpha = 0.16f)
+                                inactiveTrackColor = glass.sliderTrackInactive
                             )
                         )
-
                         Row(
                             modifier = Modifier.fillMaxWidth(),
                             horizontalArrangement = Arrangement.SpaceBetween
                         ) {
-                            Text(formatSeconds((clipState.positionMs / 1000L).toInt()), color = TextSecondary, fontFamily = JetBrainsMonoFamily, fontSize = 11.sp)
-                            Text(formatSeconds((clipState.durationMs / 1000L).toInt()), color = TextSecondary, fontFamily = JetBrainsMonoFamily, fontSize = 11.sp)
+                            Text(formatSeconds((clipState.positionMs / 1000L).toInt()), color = glass.textSecondary, fontFamily = JetBrainsMonoFamily, fontSize = 11.sp)
+                            Text(formatSeconds((clipState.durationMs / 1000L).toInt()), color = glass.textSecondary, fontFamily = JetBrainsMonoFamily, fontSize = 11.sp)
                         }
-
                         Spacer(modifier = Modifier.height(6.dp))
-
                         Row(
                             modifier = Modifier.fillMaxWidth(),
                             horizontalArrangement = Arrangement.SpaceEvenly,
                             verticalAlignment = Alignment.CenterVertically
                         ) {
-                            if (clipState.isLocalTrack) {
-                                IconButton(onClick = onPrevLocalTrack) {
-                                    Icon(Icons.Default.SkipPrevious, contentDescription = "Previous Track", tint = TextPrimary, modifier = Modifier.size(22.dp))
-                                }
-                            } else {
-                                IconButton(onClick = { onSeekClipBy(-10_000L) }) {
-                                    Icon(Icons.Default.Replay10, contentDescription = "Rewind 10s", tint = TextPrimary, modifier = Modifier.size(24.dp))
-                                }
+                            IconButton(onClick = { onSeekClipBy(-10_000L) }) {
+                                Icon(Icons.Default.Replay10, contentDescription = "Rewind 10s", tint = glass.textPrimary, modifier = Modifier.size(24.dp))
                             }
-
                             Surface(
                                 onClick = onToggleClipPlayPause,
                                 shape = CircleShape,
-                                color = neon.primary,
+                                color = if (glass.isAmoled) Color.Black else neon.primary,
+                                border = if (glass.isAmoled) BorderStroke(1.2.dp, Color.White) else null,
                                 modifier = Modifier.size(48.dp)
                             ) {
                                 Box(contentAlignment = Alignment.Center) {
                                     Icon(
                                         imageVector = if (clipState.isPlaying) Icons.Default.Pause else Icons.Default.PlayArrow,
                                         contentDescription = "Play or Pause",
-                                        tint = Color.Black,
+                                        tint = if (glass.isAmoled) Color.White else glass.onAccent,
                                         modifier = Modifier.size(26.dp)
                                     )
                                 }
                             }
-
-                            if (clipState.isLocalTrack) {
-                                IconButton(onClick = onNextLocalTrack) {
-                                    Icon(Icons.Default.SkipNext, contentDescription = "Next Track", tint = TextPrimary, modifier = Modifier.size(22.dp))
-                                }
-                            } else {
-                                IconButton(onClick = { onSeekClipBy(10_000L) }) {
-                                    Icon(Icons.Default.Forward10, contentDescription = "Forward 10s", tint = TextPrimary, modifier = Modifier.size(24.dp))
-                                }
+                            IconButton(onClick = { onSeekClipBy(10_000L) }) {
+                                Icon(Icons.Default.Forward10, contentDescription = "Forward 10s", tint = glass.textPrimary, modifier = Modifier.size(24.dp))
                             }
-
                             OutlinedButton(
                                 onClick = onResumeLiveRadio,
                                 shape = CircleShape,
@@ -634,7 +792,7 @@ fun LibraryAndAlarmsScreen(
                             ) {
                                 Icon(Icons.Default.Radio, contentDescription = null, tint = neon.secondary, modifier = Modifier.size(16.dp))
                                 Spacer(modifier = Modifier.width(4.dp))
-                                Text("Live Radio", color = TextPrimary, fontSize = 11.sp)
+                                Text("Live", color = glass.textPrimary, fontSize = 11.sp)
                             }
                         }
                     }
@@ -642,145 +800,25 @@ fun LibraryAndAlarmsScreen(
             }
         }
 
-        // Local MP3 / Pirith File Player Section
-        item {
-            LiquidGlassSectionHeader(
-                title = "Local MP3 & Pirith Library (${uiState.localTracks.size})",
-                subtitle = "Play songs & Dhamma audio files from your phone",
-                trailing = {
-                    Button(
-                        onClick = { audioPickerLauncher.launch(arrayOf("audio/*")) },
-                        shape = CircleShape,
-                        colors = ButtonDefaults.buttonColors(containerColor = neon.primary, contentColor = Color.Black),
-                        modifier = Modifier.testTag("add_local_audio_button")
-                    ) {
-                        Icon(Icons.Default.LibraryMusic, contentDescription = null, modifier = Modifier.size(16.dp))
-                        Spacer(modifier = Modifier.width(6.dp))
-                        Text("Add MP3", fontWeight = FontWeight.Bold, fontSize = 12.sp)
-                    }
-                }
-            )
-        }
-
-        if (uiState.localTracks.isEmpty()) {
-            item {
-                LiquidGlassSurface {
-                    Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(14.dp),
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        Icon(Icons.Default.MusicNote, contentDescription = null, tint = neon.primary, modifier = Modifier.size(26.dp))
-                        Spacer(modifier = Modifier.width(12.dp))
-                        Text(
-                            text = "Tap 'Add MP3' to pick Sinhala songs, Pirith, or Bana files from your device.",
-                            color = TextSecondary,
-                            fontSize = 12.sp
-                        )
-                    }
-                }
-            }
-        } else {
-            items(uiState.localTracks, key = { "track_${it.id}" }) { track ->
-                val isPlayingThis = uiState.clipPlayback.activeTrackId == track.id && uiState.clipPlayback.isPlaying
-                LiquidGlassSurface(isHighlighted = uiState.clipPlayback.activeTrackId == track.id) {
-                    Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(12.dp),
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        Surface(
-                            onClick = {
-                                if (uiState.clipPlayback.activeTrackId == track.id) onToggleClipPlayPause()
-                                else onPlayLocalTrack(track)
-                            },
-                            shape = CircleShape,
-                            color = neon.secondary.copy(alpha = 0.22f),
-                            border = BorderStroke(1.dp, neon.secondary),
-                            modifier = Modifier.size(48.dp)
-                        ) {
-                            Box(contentAlignment = Alignment.Center) {
-                                Icon(
-                                    imageVector = if (isPlayingThis) Icons.Default.Pause else Icons.Default.PlayArrow,
-                                    contentDescription = "Play Local Audio",
-                                    tint = neon.secondary,
-                                    modifier = Modifier.size(24.dp)
-                                )
-                            }
-                        }
-                        Spacer(modifier = Modifier.width(10.dp))
-                        Column(modifier = Modifier.weight(1f)) {
-                            Text(
-                                text = track.title,
-                                color = TextPrimary,
-                                fontSize = 13.sp,
-                                fontWeight = FontWeight.SemiBold,
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis
-                            )
-                            Text(
-                                text = "${track.artist} • ${formatSeconds((track.durationMs / 1000L).toInt())}",
-                                color = TextSecondary,
-                                fontFamily = JetBrainsMonoFamily,
-                                fontSize = 10.sp
-                            )
-                        }
-                        IconButton(onClick = { onDeleteLocalTrack(track) }) {
-                            Icon(Icons.Default.DeleteOutline, contentDescription = "Remove Track", tint = LiveRed, modifier = Modifier.size(18.dp))
-                        }
-                    }
-                }
-            }
-        }
-
-        // Live Recordings Section (Saved to Downloads/Radio)
-        item {
-            LiquidGlassSectionHeader(
-                title = "Recordings (${uiState.recordings.size})",
-                subtitle = "Saved in Downloads/Radio",
-                trailing = {
-                    val rec = uiState.playback.isRecording
-                    Button(
-                        onClick = onToggleRecording,
-                        shape = CircleShape,
-                        colors = ButtonDefaults.buttonColors(
-                            containerColor = if (rec) LiveRed else neon.secondary,
-                            contentColor = if (rec) Color.White else Color.Black
-                        ),
-                        modifier = Modifier.testTag("library_record_toggle")
-                    ) {
-                        Icon(
-                            imageVector = if (rec) Icons.Default.Stop else Icons.Default.RadioButtonChecked,
-                            contentDescription = null,
-                            modifier = Modifier.size(16.dp)
-                        )
-                        Spacer(modifier = Modifier.width(6.dp))
-                        Text(
-                            text = if (rec) "Stop (${formatSeconds(uiState.playback.recordingSeconds)})" else "Record Live",
-                            fontWeight = FontWeight.Bold,
-                            fontSize = 12.sp
-                        )
-                    }
-                }
-            )
+        // Saved Recordings List
+        item(key = "recordings_header") {
+            LiquidGlassSectionHeader(title = "Saved Recordings (${uiState.recordings.size})")
         }
 
         if (uiState.recordings.isEmpty()) {
-            item {
-                LiquidGlassSurface {
+            item(key = "recordings_empty") {
+                LiquidGlassSurface(shape = RoundedCornerShape(18.dp)) {
                     Row(
                         modifier = Modifier
                             .fillMaxWidth()
                             .padding(14.dp),
                         verticalAlignment = Alignment.CenterVertically
                     ) {
-                        Icon(Icons.Default.FolderOpen, contentDescription = null, tint = neon.primary, modifier = Modifier.size(26.dp))
+                        Icon(Icons.Default.FolderOpen, contentDescription = null, tint = neon.primary, modifier = Modifier.size(24.dp))
                         Spacer(modifier = Modifier.width(12.dp))
                         Text(
-                            text = "No recordings yet. Tap 'Record Live' to capture streams directly to Downloads/Radio.",
-                            color = TextSecondary,
+                            text = "No recordings yet. Use the Live Recorder above to capture radio.",
+                            color = glass.textSecondary,
                             fontSize = 12.sp
                         )
                     }
@@ -789,11 +827,14 @@ fun LibraryAndAlarmsScreen(
         } else {
             items(uiState.recordings, key = { "clip_${it.id}" }) { clip ->
                 val isPlayingThisClip = uiState.clipPlayback.activeClipId == clip.id && uiState.clipPlayback.isPlaying
-                LiquidGlassSurface(isHighlighted = uiState.clipPlayback.activeClipId == clip.id) {
+                LiquidGlassSurface(
+                    isHighlighted = uiState.clipPlayback.activeClipId == clip.id,
+                    shape = RoundedCornerShape(18.dp)
+                ) {
                     Row(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .padding(12.dp),
+                            .padding(10.dp),
                         verticalAlignment = Alignment.CenterVertically
                     ) {
                         Surface(
@@ -802,7 +843,7 @@ fun LibraryAndAlarmsScreen(
                                 else onPlayRecording(clip)
                             },
                             shape = CircleShape,
-                            color = neon.primary.copy(alpha = 0.22f),
+                            color = if (glass.isAmoled) Color.Black else neon.primary.copy(alpha = 0.18f),
                             border = BorderStroke(1.dp, neon.primary),
                             modifier = Modifier.size(48.dp)
                         ) {
@@ -811,7 +852,7 @@ fun LibraryAndAlarmsScreen(
                                     imageVector = if (isPlayingThisClip) Icons.Default.Pause else Icons.Default.PlayArrow,
                                     contentDescription = "Play Recording",
                                     tint = neon.primary,
-                                    modifier = Modifier.size(24.dp)
+                                    modifier = Modifier.size(22.dp)
                                 )
                             }
                         }
@@ -819,27 +860,27 @@ fun LibraryAndAlarmsScreen(
                         Column(modifier = Modifier.weight(1f)) {
                             Text(
                                 text = clip.title,
-                                color = TextPrimary,
+                                color = glass.textPrimary,
                                 fontSize = 13.sp,
                                 fontWeight = FontWeight.SemiBold,
                                 maxLines = 1,
                                 overflow = TextOverflow.Ellipsis
                             )
                             Text(
-                                text = "${formatSeconds((clip.durationMs / 1000L).toInt())} • ${clip.fileSizeBytes / 1024} KB • Downloads/Radio",
-                                color = TextSecondary,
+                                text = "${formatSeconds((clip.durationMs / 1000L).toInt())} • ${NetworkUsageHelper.formatBytes(clip.fileSizeBytes)}",
+                                color = glass.textSecondary,
                                 fontFamily = JetBrainsMonoFamily,
-                                fontSize = 10.sp
+                                fontSize = 10.5.sp
                             )
                         }
                         IconButton(onClick = { clipToRename = clip }) {
-                            Icon(Icons.Default.Edit, contentDescription = "Rename", tint = TextSecondary, modifier = Modifier.size(18.dp))
+                            Icon(Icons.Default.Edit, contentDescription = "Rename", tint = glass.textSecondary, modifier = Modifier.size(18.dp))
                         }
                         IconButton(onClick = { onShareRecording(clip) }) {
                             Icon(Icons.Default.Share, contentDescription = "Share", tint = neon.primary, modifier = Modifier.size(18.dp))
                         }
                         IconButton(onClick = { onDeleteRecording(clip) }) {
-                            Icon(Icons.Default.DeleteOutline, contentDescription = "Delete", tint = LiveRed, modifier = Modifier.size(18.dp))
+                            Icon(Icons.Default.DeleteOutline, contentDescription = "Delete", tint = recAccent, modifier = Modifier.size(18.dp))
                         }
                     }
                 }
@@ -875,8 +916,8 @@ fun LibraryAndAlarmsScreen(
         var newName by remember(clip.id) { mutableStateOf(clip.title) }
         AlertDialog(
             onDismissRequest = { clipToRename = null },
-            containerColor = DeepVoid,
-            title = { Text("Rename Recording", color = TextPrimary) },
+            containerColor = glass.dialogSurface,
+            title = { Text("Rename Recording", color = glass.textPrimary) },
             text = {
                 OutlinedTextField(
                     value = newName,
@@ -889,14 +930,10 @@ fun LibraryAndAlarmsScreen(
                 Button(onClick = {
                     onRenameRecording(clip, newName)
                     clipToRename = null
-                }) {
-                    Text("Save")
-                }
+                }) { Text("Save") }
             },
             dismissButton = {
-                TextButton(onClick = { clipToRename = null }) {
-                    Text("Cancel")
-                }
+                TextButton(onClick = { clipToRename = null }) { Text("Cancel") }
             }
         )
     }
@@ -911,21 +948,21 @@ private fun AddRadioAlarmDialog(
     onSave: (StationEntity, Int, Int, Int, String) -> Unit
 ) {
     val neon = LocalNeonPalette.current
+    val glass = LocalGlassColors.current
     val timeState = rememberTimePickerState(initialHour = 5, initialMinute = 0, is24Hour = false)
     var selectedStation by remember { mutableStateOf(defaultStation) }
     var daysMask by remember { mutableIntStateOf(0b1111111) }
 
     AlertDialog(
         onDismissRequest = onDismiss,
-        containerColor = DeepVoid,
+        containerColor = glass.dialogSurface,
         title = {
-            Text("Schedule Radio Alarm", color = TextPrimary, fontWeight = FontWeight.Bold)
+            Text("New Radio Alarm", color = glass.textPrimary, fontWeight = FontWeight.Bold)
         },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 TimePicker(state = timeState)
-
-                Text("Station:", color = TextSecondary, fontSize = 12.sp)
+                Text("Station:", color = glass.textSecondary, fontSize = 12.sp)
                 Row(
                     modifier = Modifier.horizontalScroll(rememberScrollState()),
                     horizontalArrangement = Arrangement.spacedBy(6.dp)
@@ -938,13 +975,12 @@ private fun AddRadioAlarmDialog(
                             label = { Text(station.nameSinhala, fontSize = 11.sp) },
                             colors = FilterChipDefaults.filterChipColors(
                                 selectedContainerColor = neon.primary.copy(alpha = 0.25f),
-                                selectedLabelColor = TextPrimary
+                                selectedLabelColor = glass.textPrimary
                             )
                         )
                     }
                 }
-
-                Text("Repeat Days:", color = TextSecondary, fontSize = 12.sp)
+                Text("Repeat Days:", color = glass.textSecondary, fontSize = 12.sp)
                 Row(
                     modifier = Modifier.horizontalScroll(rememberScrollState()),
                     horizontalArrangement = Arrangement.spacedBy(4.dp)
@@ -963,22 +999,16 @@ private fun AddRadioAlarmDialog(
         confirmButton = {
             Button(
                 onClick = {
-                    onSave(
-                        selectedStation,
-                        timeState.hour,
-                        timeState.minute,
-                        daysMask,
-                        "Morning Radio Alarm"
-                    )
+                    onSave(selectedStation, timeState.hour, timeState.minute, daysMask, "Morning Radio Alarm")
                 },
-                colors = ButtonDefaults.buttonColors(containerColor = neon.primary, contentColor = Color.Black)
+                colors = ButtonDefaults.buttonColors(containerColor = neon.primary, contentColor = glass.onAccent)
             ) {
                 Text("Save Alarm", fontWeight = FontWeight.Bold)
             }
         },
         dismissButton = {
             TextButton(onClick = onDismiss) {
-                Text("Cancel", color = TextSecondary)
+                Text("Cancel", color = glass.textSecondary)
             }
         }
     )
@@ -993,6 +1023,7 @@ private fun AddScheduledRecordingDialog(
     onSave: (StationEntity, Int, Int, Int, Int, String) -> Unit
 ) {
     val neon = LocalNeonPalette.current
+    val glass = LocalGlassColors.current
     val timeState = rememberTimePickerState(initialHour = 5, initialMinute = 0, is24Hour = false)
     var selectedStation by remember { mutableStateOf(defaultStation) }
     var durationMinutes by remember { mutableIntStateOf(30) }
@@ -1001,14 +1032,13 @@ private fun AddScheduledRecordingDialog(
 
     AlertDialog(
         onDismissRequest = onDismiss,
-        containerColor = DeepVoid,
+        containerColor = glass.dialogSurface,
         title = {
-            Text("Schedule Auto-Recording", color = TextPrimary, fontWeight = FontWeight.Bold)
+            Text("Schedule Auto-Recording", color = glass.textPrimary, fontWeight = FontWeight.Bold)
         },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 TimePicker(state = timeState)
-
                 OutlinedTextField(
                     value = label,
                     onValueChange = { label = it },
@@ -1016,8 +1046,7 @@ private fun AddScheduledRecordingDialog(
                     label = { Text("Recording Label") },
                     modifier = Modifier.fillMaxWidth()
                 )
-
-                Text("Duration:", color = TextSecondary, fontSize = 12.sp)
+                Text("Duration:", color = glass.textSecondary, fontSize = 12.sp)
                 Row(
                     modifier = Modifier.horizontalScroll(rememberScrollState()),
                     horizontalArrangement = Arrangement.spacedBy(6.dp)
@@ -1030,8 +1059,7 @@ private fun AddScheduledRecordingDialog(
                         )
                     }
                 }
-
-                Text("Station:", color = TextSecondary, fontSize = 12.sp)
+                Text("Station:", color = glass.textSecondary, fontSize = 12.sp)
                 Row(
                     modifier = Modifier.horizontalScroll(rememberScrollState()),
                     horizontalArrangement = Arrangement.spacedBy(6.dp)
@@ -1044,13 +1072,12 @@ private fun AddScheduledRecordingDialog(
                             label = { Text(station.nameSinhala, fontSize = 11.sp) },
                             colors = FilterChipDefaults.filterChipColors(
                                 selectedContainerColor = neon.primary.copy(alpha = 0.25f),
-                                selectedLabelColor = TextPrimary
+                                selectedLabelColor = glass.textPrimary
                             )
                         )
                     }
                 }
-
-                Text("Repeat Days:", color = TextSecondary, fontSize = 12.sp)
+                Text("Repeat Days:", color = glass.textSecondary, fontSize = 12.sp)
                 Row(
                     modifier = Modifier.horizontalScroll(rememberScrollState()),
                     horizontalArrangement = Arrangement.spacedBy(4.dp)
@@ -1069,14 +1096,7 @@ private fun AddScheduledRecordingDialog(
         confirmButton = {
             Button(
                 onClick = {
-                    onSave(
-                        selectedStation,
-                        timeState.hour,
-                        timeState.minute,
-                        durationMinutes,
-                        daysMask,
-                        label
-                    )
+                    onSave(selectedStation, timeState.hour, timeState.minute, durationMinutes, daysMask, label)
                 },
                 colors = ButtonDefaults.buttonColors(containerColor = LiveRed, contentColor = Color.White)
             ) {
@@ -1085,16 +1105,17 @@ private fun AddScheduledRecordingDialog(
         },
         dismissButton = {
             TextButton(onClick = onDismiss) {
-                Text("Cancel", color = TextSecondary)
+                Text("Cancel", color = glass.textSecondary)
             }
         }
     )
 }
 
 fun formatSeconds(sec: Int): String {
-    val h = sec / 3600
-    val m = (sec % 3600) / 60
-    val s = sec % 60
+    val safe = sec.coerceAtLeast(0)
+    val h = safe / 3600
+    val m = (safe % 3600) / 60
+    val s = safe % 60
     return if (h > 0) String.format("%d:%02d:%02d", h, m, s)
     else String.format("%02d:%02d", m, s)
 }

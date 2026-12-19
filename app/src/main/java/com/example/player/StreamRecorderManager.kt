@@ -53,7 +53,11 @@ class StreamRecorderManager(
     @Volatile
     private var bytesWritten: Long = 0L
     @Volatile
-    private var startedAtMs: Long = 0L
+    private var accumulatedActiveMs: Long = 0L
+    @Volatile
+    private var segmentStartedAtMs: Long = 0L
+    @Volatile
+    private var isPaused: Boolean = false
 
     fun startRecording(
         station: StationEntity,
@@ -78,8 +82,10 @@ class StreamRecorderManager(
         activeStation = station
         val prefix = customLabel?.takeIf { it.isNotBlank() } ?: station.nameSinhala
         activeDisplayTitle = "$prefix • ${SimpleDateFormat("MMM dd, hh:mm a", Locale.US).format(Date())}"
-        startedAtMs = System.currentTimeMillis()
         bytesWritten = 0L
+        accumulatedActiveMs = 0L
+        segmentStartedAtMs = System.currentTimeMillis()
+        isPaused = false
         activeTargetUri = null
         activeLegacyFile = null
 
@@ -92,18 +98,13 @@ class StreamRecorderManager(
         PlaybackStateBus.updateSnapshot {
             it.copy(
                 isRecording = true,
+                isRecordingPaused = false,
                 recordingSeconds = 0,
                 recordingStationName = station.nameSinhala
             )
         }
 
-        timerJob = scope.launch {
-            while (isActive && PlaybackStateBus.snapshot.value.isRecording) {
-                delay(1000L)
-                val sec = ((System.currentTimeMillis() - startedAtMs) / 1000L).toInt()
-                PlaybackStateBus.updateSnapshot { it.copy(recordingSeconds = sec) }
-            }
-        }
+        startTimerLoop()
 
         autoStopJob?.cancel()
         if (autoStopDurationMinutes != null && autoStopDurationMinutes > 0) {
@@ -113,17 +114,79 @@ class StreamRecorderManager(
             }
         }
 
+        launchStreamPump(station, outputTarget)
+    }
+
+    fun pauseRecording() {
+        val snap = PlaybackStateBus.snapshot.value
+        if (!snap.isRecording || isPaused) return
+
+        isPaused = true
+        accumulatedActiveMs += (System.currentTimeMillis() - segmentStartedAtMs).coerceAtLeast(0L)
+        recordJob?.cancel()
+        timerJob?.cancel()
+        recordJob = null
+        timerJob = null
+
+        val frozenSec = (accumulatedActiveMs / 1000L).toInt()
+        PlaybackStateBus.updateSnapshot {
+            it.copy(
+                isRecording = true,
+                isRecordingPaused = true,
+                recordingSeconds = frozenSec
+            )
+        }
+    }
+
+    fun resumeRecording() {
+        val snap = PlaybackStateBus.snapshot.value
+        val station = activeStation ?: return
+        if (!snap.isRecording || !isPaused) return
+
+        val appendOut = openAppendStream() ?: run {
+            stopRecording()
+            return
+        }
+
+        isPaused = false
+        segmentStartedAtMs = System.currentTimeMillis()
+
+        PlaybackStateBus.updateSnapshot {
+            it.copy(
+                isRecording = true,
+                isRecordingPaused = false
+            )
+        }
+
+        startTimerLoop()
+        launchStreamPump(station, appendOut)
+    }
+
+    private fun startTimerLoop() {
+        timerJob?.cancel()
+        timerJob = scope.launch {
+            while (isActive && PlaybackStateBus.snapshot.value.isRecording && !isPaused) {
+                delay(1000L)
+                if (isPaused) break
+                val totalMs = accumulatedActiveMs + (System.currentTimeMillis() - segmentStartedAtMs).coerceAtLeast(0L)
+                PlaybackStateBus.updateSnapshot { it.copy(recordingSeconds = (totalMs / 1000L).toInt()) }
+            }
+        }
+    }
+
+    private fun launchStreamPump(station: StationEntity, outputTarget: OutputStream) {
+        recordJob?.cancel()
         recordJob = scope.launch {
             val urls = listOfNotNull(station.streamUrl, station.fallbackUrl).distinct()
             var succeeded = false
             try {
                 outputTarget.use { out ->
                     for (url in urls) {
-                        if (!isActive) break
+                        if (!isActive || isPaused) break
                         try {
                             val request = Request.Builder()
                                 .url(url)
-                                .header("User-Agent", "DXCRADIO/1.0 (Android)")
+                                .header("User-Agent", "Mozilla/5.0 (Linux; Android 14) AppleWebKit/537.36 DXCRADIO/1.0")
                                 .build()
 
                             okHttp.newCall(request).execute().use { response ->
@@ -131,7 +194,7 @@ class StreamRecorderManager(
                                 val body = response.body ?: return@use
                                 body.byteStream().use { input ->
                                     val buffer = ByteArray(8192)
-                                    while (isActive) {
+                                    while (isActive && !isPaused) {
                                         val read = input.read(buffer)
                                         if (read == -1) break
                                         out.write(buffer, 0, read)
@@ -148,15 +211,27 @@ class StreamRecorderManager(
                     }
                 }
             } catch (_: Exception) {
-                // Handled in finally / stopRecording
+                // Handled gracefully
             } finally {
-                if (isActive && (!succeeded || bytesWritten == 0L) && PlaybackStateBus.snapshot.value.isRecording) {
+                if (isActive && !isPaused && (!succeeded || bytesWritten == 0L) && PlaybackStateBus.snapshot.value.isRecording) {
                     scope.launch {
                         stopRecording()
                     }
                 }
             }
         }
+    }
+
+    private fun openAppendStream(): OutputStream? {
+        val uri = activeTargetUri
+        if (uri != null && Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+            return runCatching { context.contentResolver.openOutputStream(uri, "wa") }.getOrNull()
+        }
+        val legacy = activeLegacyFile
+        if (legacy != null) {
+            return runCatching { FileOutputStream(legacy, true) }.getOrNull()
+        }
+        return null
     }
 
     private fun createOutputStream(fileName: String, mimeType: String): OutputStream? {
@@ -194,8 +269,10 @@ class StreamRecorderManager(
         val legacyFile = activeLegacyFile
         val title = activeDisplayTitle
         val recordedBytes = bytesWritten
-        val durationMs = (System.currentTimeMillis() - startedAtMs).coerceAtLeast(1000L)
+        val activeSegment = if (isPaused) 0L else (System.currentTimeMillis() - segmentStartedAtMs).coerceAtLeast(0L)
+        val durationMs = (accumulatedActiveMs + activeSegment).coerceAtLeast(1000L)
 
+        isPaused = false
         autoStopJob?.cancel()
         timerJob?.cancel()
         recordJob?.cancel()
@@ -205,10 +282,12 @@ class StreamRecorderManager(
         activeStation = null
         activeTargetUri = null
         activeLegacyFile = null
+        accumulatedActiveMs = 0L
 
         PlaybackStateBus.updateSnapshot {
             it.copy(
                 isRecording = false,
+                isRecordingPaused = false,
                 recordingSeconds = 0,
                 recordingStationName = null
             )

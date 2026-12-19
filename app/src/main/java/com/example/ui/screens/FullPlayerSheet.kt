@@ -86,14 +86,10 @@ import com.example.ui.components.NeonAudioVisualizer
 import com.example.ui.components.PulsingHaloRing
 import com.example.ui.components.StationArtwork
 import com.example.ui.components.bouncePressScale
-import com.example.ui.theme.DeepVoid
-import com.example.ui.theme.GlassBaseLow
 import com.example.ui.theme.JetBrainsMonoFamily
 import com.example.ui.theme.LiveRed
+import com.example.ui.theme.LocalGlassColors
 import com.example.ui.theme.LocalNeonPalette
-import com.example.ui.theme.TextMuted
-import com.example.ui.theme.TextPrimary
-import com.example.ui.theme.TextSecondary
 import kotlin.math.roundToInt
 
 @Composable
@@ -119,6 +115,7 @@ fun FullPlayerPane(
     modifier: Modifier = Modifier
 ) {
     val neon = LocalNeonPalette.current
+    val glass = LocalGlassColors.current
     val station = uiState.playback.activeStation
     val isPlaying = uiState.playback.status == PlaybackStatus.PLAYING
     val isBuffering = uiState.playback.status == PlaybackStatus.BUFFERING
@@ -158,7 +155,7 @@ fun FullPlayerPane(
                         Icon(
                             imageVector = Icons.Default.KeyboardArrowDown,
                             contentDescription = "Minimize Player",
-                            tint = TextPrimary,
+                            tint = glass.textPrimary,
                             modifier = Modifier.size(30.dp)
                         )
                     }
@@ -199,7 +196,7 @@ fun FullPlayerPane(
                         Icon(
                             imageVector = Icons.Default.DirectionsCar,
                             contentDescription = "Car Mode",
-                            tint = if (isCarMode) neon.primary else TextSecondary,
+                            tint = if (isCarMode) neon.primary else glass.textSecondary,
                             modifier = Modifier.size(22.dp)
                         )
                     }
@@ -230,7 +227,7 @@ fun FullPlayerPane(
 
             Text(
                 text = station?.nameSinhala ?: "Select a Channel",
-                color = TextPrimary,
+                color = glass.textPrimary,
                 fontSize = if (isCarMode) 24.sp else 21.sp,
                 fontWeight = FontWeight.Bold,
                 textAlign = TextAlign.Center,
@@ -257,7 +254,7 @@ fun FullPlayerPane(
                     station?.frequency?.takeIf { it.isNotBlank() },
                     uiState.playback.bitrateInfo.takeIf { it.isNotBlank() }
                 ).joinToString(" • "),
-                color = TextSecondary,
+                color = glass.textSecondary,
                 fontFamily = JetBrainsMonoFamily,
                 fontSize = 11.sp,
                 textAlign = TextAlign.Center
@@ -322,7 +319,7 @@ fun FullPlayerPane(
                     colors = SliderDefaults.colors(
                         thumbColor = neon.primary,
                         activeTrackColor = neon.primary,
-                        inactiveTrackColor = Color.White.copy(alpha = 0.16f)
+                        inactiveTrackColor = glass.sliderTrackInactive
                     ),
                     modifier = Modifier
                         .weight(1f)
@@ -331,7 +328,7 @@ fun FullPlayerPane(
                 Spacer(modifier = Modifier.width(8.dp))
                 Text(
                     text = "${(uiState.preferences.playerVolume * 100).roundToInt()}%",
-                    color = TextSecondary,
+                    color = glass.textSecondary,
                     fontFamily = JetBrainsMonoFamily,
                     fontSize = 11.sp
                 )
@@ -365,8 +362,8 @@ fun FullPlayerPane(
                     onClick = onPrevious,
                     interactionSource = prevIx,
                     shape = CircleShape,
-                    color = GlassBaseLow,
-                    border = BorderStroke(1.dp, Color.White.copy(alpha = 0.22f)),
+                    color = glass.chipContainer,
+                    border = BorderStroke(1.dp, glass.rimBright),
                     modifier = Modifier
                         .bouncePressScale(prevIx, pressedScale = 0.88f)
                         .size(if (isCarMode) 68.dp else 54.dp)
@@ -376,7 +373,7 @@ fun FullPlayerPane(
                         Icon(
                             imageVector = Icons.Default.SkipPrevious,
                             contentDescription = "Previous Channel",
-                            tint = TextPrimary,
+                            tint = glass.textPrimary,
                             modifier = Modifier.size(if (isCarMode) 34.dp else 26.dp)
                         )
                     }
@@ -396,7 +393,7 @@ fun FullPlayerPane(
                     Box(contentAlignment = Alignment.Center) {
                         if (isBuffering) {
                             CircularProgressIndicator(
-                                color = Color.Black,
+                                color = glass.onAccent,
                                 strokeWidth = 3.dp,
                                 modifier = Modifier.size(30.dp)
                             )
@@ -404,7 +401,7 @@ fun FullPlayerPane(
                             Icon(
                                 imageVector = if (isPlaying) Icons.Default.Pause else Icons.Default.PlayArrow,
                                 contentDescription = if (isPlaying) "Pause" else "Play",
-                                tint = Color.Black,
+                                tint = glass.onAccent,
                                 modifier = Modifier.size(if (isCarMode) 44.dp else 36.dp)
                             )
                         }
@@ -416,8 +413,8 @@ fun FullPlayerPane(
                     onClick = onNext,
                     interactionSource = nextIx,
                     shape = CircleShape,
-                    color = GlassBaseLow,
-                    border = BorderStroke(1.dp, Color.White.copy(alpha = 0.22f)),
+                    color = glass.chipContainer,
+                    border = BorderStroke(1.dp, glass.rimBright),
                     modifier = Modifier
                         .bouncePressScale(nextIx, pressedScale = 0.88f)
                         .size(if (isCarMode) 68.dp else 54.dp)
@@ -427,7 +424,7 @@ fun FullPlayerPane(
                         Icon(
                             imageVector = Icons.Default.SkipNext,
                             contentDescription = "Next Channel",
-                            tint = TextPrimary,
+                            tint = glass.textPrimary,
                             modifier = Modifier.size(if (isCarMode) 34.dp else 26.dp)
                         )
                     }
@@ -475,7 +472,7 @@ fun FullPlayerPane(
                             Icon(
                                 imageVector = if (station.isFavorite) Icons.Default.Favorite else Icons.Default.FavoriteBorder,
                                 contentDescription = "Favorite",
-                                tint = if (station.isFavorite) LiveRed else TextPrimary,
+                                tint = if (station.isFavorite) LiveRed else glass.textPrimary,
                                 modifier = Modifier.size(22.dp)
                             )
                         }
@@ -492,7 +489,7 @@ fun FullPlayerPane(
                         Icon(
                             imageVector = if (uiState.playback.isRecording) Icons.Default.Stop else Icons.Default.RadioButtonChecked,
                             contentDescription = "Record Live to Downloads/Radio",
-                            tint = if (uiState.playback.isRecording) LiveRed else TextPrimary,
+                            tint = if (uiState.playback.isRecording) LiveRed else glass.textPrimary,
                             modifier = Modifier.size(22.dp)
                         )
                     }
@@ -508,7 +505,7 @@ fun FullPlayerPane(
                         Icon(
                             imageVector = Icons.Default.Bedtime,
                             contentDescription = "Sleep Timer",
-                            tint = if (uiState.playback.sleepTimerRemainingSec != null) neon.primary else TextPrimary,
+                            tint = if (uiState.playback.sleepTimerRemainingSec != null) neon.primary else glass.textPrimary,
                             modifier = Modifier.size(22.dp)
                         )
                     }
@@ -524,7 +521,7 @@ fun FullPlayerPane(
                         Icon(
                             imageVector = Icons.Default.Equalizer,
                             contentDescription = "Equalizer",
-                            tint = if (uiState.preferences.eqEnabled) neon.primary else TextSecondary,
+                            tint = if (uiState.preferences.eqEnabled) neon.primary else glass.textSecondary,
                             modifier = Modifier.size(22.dp)
                         )
                     }
@@ -541,7 +538,7 @@ fun FullPlayerPane(
                             Icon(
                                 imageVector = Icons.Default.Share,
                                 contentDescription = "Share Channel",
-                                tint = TextPrimary,
+                                tint = glass.textPrimary,
                                 modifier = Modifier.size(22.dp)
                             )
                         }
@@ -596,18 +593,19 @@ private fun CustomSleepTimerDialog(
     onCancelTimer: () -> Unit
 ) {
     val neon = LocalNeonPalette.current
+    val glass = LocalGlassColors.current
     var hours by remember { mutableIntStateOf(0) }
     var minutes by remember { mutableIntStateOf(30) }
 
     AlertDialog(
         onDismissRequest = onDismiss,
-        containerColor = DeepVoid,
-        title = { Text("Custom Sleep Timer", color = TextPrimary, fontWeight = FontWeight.Bold) },
+        containerColor = glass.dialogSurface,
+        title = { Text("Custom Sleep Timer", color = glass.textPrimary, fontWeight = FontWeight.Bold) },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 Text(
                     text = "Choose any hours & minutes. Volume fades out smoothly before stopping.",
-                    color = TextSecondary,
+                    color = glass.textSecondary,
                     fontSize = 12.sp
                 )
 
@@ -620,18 +618,18 @@ private fun CustomSleepTimerDialog(
                             modifier = Modifier.padding(6.dp),
                             horizontalAlignment = Alignment.CenterHorizontally
                         ) {
-                            Text("HOURS", color = TextMuted, fontFamily = JetBrainsMonoFamily, fontSize = 10.sp)
+                            Text("HOURS", color = glass.textMuted, fontFamily = JetBrainsMonoFamily, fontSize = 10.sp)
                             Row(
                                 verticalAlignment = Alignment.CenterVertically,
                                 horizontalArrangement = Arrangement.SpaceBetween,
                                 modifier = Modifier.fillMaxWidth()
                             ) {
                                 IconButton(onClick = { hours = (hours - 1).coerceAtLeast(0) }) {
-                                    Icon(Icons.Default.Remove, contentDescription = "Decrease hours", tint = TextPrimary, modifier = Modifier.size(18.dp))
+                                    Icon(Icons.Default.Remove, contentDescription = "Decrease hours", tint = glass.textPrimary, modifier = Modifier.size(18.dp))
                                 }
                                 Text("${hours}h", color = neon.primary, fontFamily = JetBrainsMonoFamily, fontSize = 16.sp, fontWeight = FontWeight.Bold)
                                 IconButton(onClick = { hours = (hours + 1).coerceAtMost(24) }) {
-                                    Icon(Icons.Default.Add, contentDescription = "Increase hours", tint = TextPrimary, modifier = Modifier.size(18.dp))
+                                    Icon(Icons.Default.Add, contentDescription = "Increase hours", tint = glass.textPrimary, modifier = Modifier.size(18.dp))
                                 }
                             }
                         }
@@ -642,18 +640,18 @@ private fun CustomSleepTimerDialog(
                             modifier = Modifier.padding(6.dp),
                             horizontalAlignment = Alignment.CenterHorizontally
                         ) {
-                            Text("MINUTES", color = TextMuted, fontFamily = JetBrainsMonoFamily, fontSize = 10.sp)
+                            Text("MINUTES", color = glass.textMuted, fontFamily = JetBrainsMonoFamily, fontSize = 10.sp)
                             Row(
                                 verticalAlignment = Alignment.CenterVertically,
                                 horizontalArrangement = Arrangement.SpaceBetween,
                                 modifier = Modifier.fillMaxWidth()
                             ) {
                                 IconButton(onClick = { minutes = if (minutes >= 5) minutes - 5 else 55 }) {
-                                    Icon(Icons.Default.Remove, contentDescription = "Decrease minutes", tint = TextPrimary, modifier = Modifier.size(18.dp))
+                                    Icon(Icons.Default.Remove, contentDescription = "Decrease minutes", tint = glass.textPrimary, modifier = Modifier.size(18.dp))
                                 }
                                 Text("${minutes}m", color = neon.secondary, fontFamily = JetBrainsMonoFamily, fontSize = 16.sp, fontWeight = FontWeight.Bold)
                                 IconButton(onClick = { minutes = (minutes + 5) % 60 }) {
-                                    Icon(Icons.Default.Add, contentDescription = "Increase minutes", tint = TextPrimary, modifier = Modifier.size(18.dp))
+                                    Icon(Icons.Default.Add, contentDescription = "Increase minutes", tint = glass.textPrimary, modifier = Modifier.size(18.dp))
                                 }
                             }
                         }
@@ -684,14 +682,14 @@ private fun CustomSleepTimerDialog(
             Button(
                 onClick = { onStart(hours * 60 + minutes) },
                 enabled = (hours * 60 + minutes) > 0,
-                colors = ButtonDefaults.buttonColors(containerColor = neon.primary, contentColor = Color.Black)
+                colors = ButtonDefaults.buttonColors(containerColor = neon.primary, contentColor = glass.onAccent)
             ) {
                 Text("Start ${hours}h ${minutes}m", fontWeight = FontWeight.Bold)
             }
         },
         dismissButton = {
             TextButton(onClick = onDismiss) {
-                Text("Close", color = TextSecondary)
+                Text("Close", color = glass.textSecondary)
             }
         }
     )
@@ -703,6 +701,7 @@ fun AddCustomStationDialog(
     onConfirm: (name: String, url: String, frequency: String, category: StationCategory, logoUri: Uri?) -> Unit
 ) {
     val neon = LocalNeonPalette.current
+    val glass = LocalGlassColors.current
     var name by remember { mutableStateOf("") }
     var url by remember { mutableStateOf("") }
     var frequency by remember { mutableStateOf("") }
@@ -717,11 +716,11 @@ fun AddCustomStationDialog(
 
     AlertDialog(
         onDismissRequest = onDismiss,
-        containerColor = DeepVoid,
+        containerColor = glass.dialogSurface,
         title = {
             Text(
                 text = "Add Sinhala / Buddhist Channel",
-                color = TextPrimary,
+                color = glass.textPrimary,
                 fontWeight = FontWeight.Bold
             )
         },
@@ -766,12 +765,12 @@ fun AddCustomStationDialog(
                     Spacer(modifier = Modifier.width(8.dp))
                     Text(
                         text = if (pickedLogoUri != null) "Custom Logo Selected ✓" else "Pick Channel Logo (Gallery)",
-                        color = TextPrimary,
+                        color = glass.textPrimary,
                         fontSize = 12.sp
                     )
                 }
 
-                Text("Category:", color = TextSecondary, fontSize = 12.sp)
+                Text("Category:", color = glass.textSecondary, fontSize = 12.sp)
                 Row(
                     modifier = Modifier.horizontalScroll(rememberScrollState()),
                     horizontalArrangement = Arrangement.spacedBy(6.dp)
@@ -788,8 +787,8 @@ fun AddCustomStationDialog(
                             onClick = { category = cat },
                             label = { Text(cat.displayLabel, fontSize = 12.sp) },
                             colors = FilterChipDefaults.filterChipColors(
-                                selectedContainerColor = neon.primary.copy(alpha = 0.24f),
-                                selectedLabelColor = TextPrimary
+                                selectedContainerColor = neon.primary.copy(alpha = if (glass.isAmoled) 0.16f else 0.24f),
+                                selectedLabelColor = glass.textPrimary
                             )
                         )
                     }
@@ -806,7 +805,7 @@ fun AddCustomStationDialog(
                 enabled = name.isNotBlank() && url.isNotBlank(),
                 colors = ButtonDefaults.buttonColors(
                     containerColor = neon.primary,
-                    contentColor = Color.Black
+                    contentColor = glass.onAccent
                 )
             ) {
                 Text("Add Channel", fontWeight = FontWeight.Bold)
@@ -814,7 +813,7 @@ fun AddCustomStationDialog(
         },
         dismissButton = {
             TextButton(onClick = onDismiss) {
-                Text("Cancel", color = TextSecondary)
+                Text("Cancel", color = glass.textSecondary)
             }
         }
     )

@@ -72,6 +72,7 @@ class RadioPlaybackService : MediaSessionService() {
 
     private var currentStation: StationEntity? = null
     private var triedFallback = false
+    private var triedDynamicResolve = false
     private var retryCount = 0
     @Volatile
     private var isUserPaused = false
@@ -158,7 +159,8 @@ class RadioPlaybackService : MediaSessionService() {
             .setKeepPostFor302Redirects(true)
 
         val loadControl = DefaultLoadControl.Builder()
-            .setBufferDurationsMs(6_000, 24_000, 1_000, 2_000)
+            .setBufferDurationsMs(3_500, 12_000, 900, 1_500)
+            .setPrioritizeTimeOverSizeThresholds(false)
             .build()
 
         trackSelector = DefaultTrackSelector(this)
@@ -353,6 +355,32 @@ class RadioPlaybackService : MediaSessionService() {
                     triedFallback = true
                     retryCount = 0
                     prepareAndPlayStationUrl(station, fallback)
+                } else if (station != null && !triedDynamicResolve && station.streamUrl.contains("listen2myradio.com", ignoreCase = true)) {
+                    triedDynamicResolve = true
+                    PlaybackStateBus.updateSnapshot {
+                        it.copy(status = PlaybackStatus.BUFFERING, errorMessage = null)
+                    }
+                    serviceScope.launch {
+                        val resolved = StreamUrlResolver.resolveLiveUrl(station.id, station.streamUrl)
+                        if (isUserPaused || currentStation?.id != station.id) return@launch
+                        if (!resolved.isNullOrBlank()) {
+                            (application as? HelaWaveApp)?.radioRepository?.updateStationStreamUrl(station.id, resolved)
+                            val updatedStation = station.copy(streamUrl = resolved)
+                            currentStation = updatedStation
+                            PlaybackStateBus.updateSnapshot { it.copy(activeStation = updatedStation) }
+                            prepareAndPlayStationUrl(updatedStation, resolved)
+                        } else if (latestPrefs.autoReconnect && retryCount < MAX_RECONNECT_ATTEMPTS) {
+                            attemptAutoReconnect(force = false)
+                        } else {
+                            PlaybackStateBus.resetSpectrum()
+                            PlaybackStateBus.updateSnapshot {
+                                it.copy(
+                                    status = PlaybackStatus.ERROR,
+                                    errorMessage = "Station stream is currently offline. Tap Retry or try another channel."
+                                )
+                            }
+                        }
+                    }
                 } else if (station != null && latestPrefs.autoReconnect && retryCount < MAX_RECONNECT_ATTEMPTS) {
                     attemptAutoReconnect(force = false)
                 } else {
@@ -456,7 +484,7 @@ class RadioPlaybackService : MediaSessionService() {
     private fun applyLowDataTrackSelection(lowData: Boolean) {
         if (!::trackSelector.isInitialized) return
         trackSelector.parameters = trackSelector.buildUponParameters()
-            .setMaxAudioBitrate(if (lowData) 64_000 else Int.MAX_VALUE)
+            .setMaxAudioBitrate(if (lowData) 48_000 else Int.MAX_VALUE)
             .build()
     }
 
@@ -490,7 +518,8 @@ class RadioPlaybackService : MediaSessionService() {
             val fLower = fallback.lowercase()
             val pLower = primary.lowercase()
             val fallbackLooksLighter = (fLower.contains("aac") && !pLower.contains("aac")) ||
-                fLower.contains("32") || fLower.contains("48") || fLower.contains("64")
+                fLower.contains("32") || fLower.contains("48") || fLower.contains("64") ||
+                fLower.contains("lo") || (pLower.contains("-hi") && !fLower.contains("-hi"))
             if (fallbackLooksLighter) return fallback
         }
         return primary
@@ -772,6 +801,7 @@ class RadioPlaybackService : MediaSessionService() {
         }
         isUserPaused = false
         triedFallback = false
+        triedDynamicResolve = false
         retryCount = 0
         player.volume = latestPrefs.playerVolume
         applyLowDataTrackSelection(latestPrefs.lowDataMode)
@@ -839,10 +869,10 @@ class RadioPlaybackService : MediaSessionService() {
     }
 
     private fun prepareAndPlayStationUrl(station: StationEntity, url: String) {
-        val artBytes = if (station.category == StationCategory.BUDDHIST) {
-            buddhistArtBytes
-        } else {
-            musicArtBytes
+        val artBytes = when {
+            latestPrefs.lowDataMode -> null
+            station.category == StationCategory.BUDDHIST -> buddhistArtBytes
+            else -> musicArtBytes
         }
 
         val metadataBuilder = MediaMetadata.Builder()

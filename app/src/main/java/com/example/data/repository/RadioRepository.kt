@@ -5,6 +5,7 @@ import com.example.data.local.PreferencesRepository
 import com.example.data.local.RadioDao
 import com.example.data.local.UserAudioPreferences
 import com.example.data.model.AppLanguage
+import com.example.data.model.AppThemeMode
 import com.example.data.model.EqualizerPreset
 import com.example.data.model.LocalAudioTrackEntity
 import com.example.data.model.NeonThemePreset
@@ -479,6 +480,15 @@ class RadioRepository(
         dao.deleteLocalTrack(id)
     }
 
+    suspend fun updateStationStreamUrl(stationId: String, newUrl: String) = withContext(Dispatchers.IO) {
+        val current = dao.getStationById(stationId) ?: return@withContext
+        if (current.streamUrl != newUrl && newUrl.isNotBlank()) {
+            dao.upsertStation(current.copy(streamUrl = newUrl))
+        }
+    }
+
+    suspend fun setAppThemeMode(mode: AppThemeMode) = prefs.setAppThemeMode(mode)
+    suspend fun setSelectedMediaFolders(folders: Set<String>) = prefs.setSelectedMediaFolders(folders)
     suspend fun setNeonTheme(preset: NeonThemePreset) = prefs.setNeonTheme(preset)
     suspend fun setEqEnabled(enabled: Boolean) = prefs.setEqEnabled(enabled)
     suspend fun setEqualizerState(preset: EqualizerPreset, bandsDb: List<Int>) =

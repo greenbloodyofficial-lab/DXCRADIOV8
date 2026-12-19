@@ -9,8 +9,10 @@ import androidx.datastore.preferences.core.floatPreferencesKey
 import androidx.datastore.preferences.core.intPreferencesKey
 import androidx.datastore.preferences.core.longPreferencesKey
 import androidx.datastore.preferences.core.stringPreferencesKey
+import androidx.datastore.preferences.core.stringSetPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
 import com.example.data.model.AppLanguage
+import com.example.data.model.AppThemeMode
 import com.example.data.model.EqualizerPreset
 import com.example.data.model.NeonThemePreset
 import com.example.data.model.StationLayoutMode
@@ -20,6 +22,7 @@ import kotlinx.coroutines.flow.map
 private val Context.dataStore: DataStore<Preferences> by preferencesDataStore(name = "dxcradio_prefs")
 
 data class UserAudioPreferences(
+    val appThemeMode: AppThemeMode = AppThemeMode.SYSTEM,
     val neonTheme: NeonThemePreset = NeonThemePreset.CYAN_PURPLE,
     val eqEnabled: Boolean = true,
     val eqPreset: EqualizerPreset = EqualizerPreset.NORMAL,
@@ -41,7 +44,8 @@ data class UserAudioPreferences(
     val dataLimitValue: Int = 500,
     val dataLimitUnitMb: Boolean = true,
     val lowDataMode: Boolean = false,
-    val lastStationId: String = "rangiri_sl"
+    val lastStationId: String = "rangiri_sl",
+    val selectedMediaFolders: Set<String> = emptySet()
 ) {
     val compactGridMode: Boolean
         get() = stationLayoutMode == StationLayoutMode.COMPACT_4 ||
@@ -60,6 +64,7 @@ data class UserAudioPreferences(
 class PreferencesRepository(private val context: Context) {
 
     private object Keys {
+        val APP_THEME_MODE = stringPreferencesKey("app_theme_mode")
         val NEON_THEME = stringPreferencesKey("neon_theme")
         val EQ_ENABLED = booleanPreferencesKey("eq_enabled")
         val EQ_PRESET = stringPreferencesKey("eq_preset")
@@ -83,6 +88,7 @@ class PreferencesRepository(private val context: Context) {
         val DATA_LIMIT_UNIT_MB = booleanPreferencesKey("data_limit_unit_mb")
         val LOW_DATA_MODE = booleanPreferencesKey("low_data_mode")
         val LAST_STATION_ID = stringPreferencesKey("last_station_id")
+        val SELECTED_MEDIA_FOLDERS = stringSetPreferencesKey("selected_media_folders")
     }
 
     val preferencesFlow: Flow<UserAudioPreferences> = context.dataStore.data.map { prefs ->
@@ -106,7 +112,12 @@ class PreferencesRepository(private val context: Context) {
         val resolvedLanguage = AppLanguage.entries.firstOrNull { it.name == languageName }
             ?: AppLanguage.ENGLISH
 
+        val appThemeName = prefs[Keys.APP_THEME_MODE] ?: AppThemeMode.SYSTEM.name
+        val resolvedThemeMode = AppThemeMode.entries.firstOrNull { it.name == appThemeName }
+            ?: AppThemeMode.SYSTEM
+
         UserAudioPreferences(
+            appThemeMode = resolvedThemeMode,
             neonTheme = NeonThemePreset.entries.firstOrNull { it.name == themeName }
                 ?: NeonThemePreset.CYAN_PURPLE,
             eqEnabled = prefs[Keys.EQ_ENABLED] ?: true,
@@ -130,8 +141,17 @@ class PreferencesRepository(private val context: Context) {
             dataLimitValue = (prefs[Keys.DATA_LIMIT_VALUE] ?: 500).coerceAtLeast(1),
             dataLimitUnitMb = prefs[Keys.DATA_LIMIT_UNIT_MB] ?: true,
             lowDataMode = prefs[Keys.LOW_DATA_MODE] ?: false,
-            lastStationId = prefs[Keys.LAST_STATION_ID] ?: "rangiri_sl"
+            lastStationId = prefs[Keys.LAST_STATION_ID] ?: "rangiri_sl",
+            selectedMediaFolders = prefs[Keys.SELECTED_MEDIA_FOLDERS] ?: emptySet()
         )
+    }
+
+    suspend fun setAppThemeMode(mode: AppThemeMode) {
+        context.dataStore.edit { it[Keys.APP_THEME_MODE] = mode.name }
+    }
+
+    suspend fun setSelectedMediaFolders(folders: Set<String>) {
+        context.dataStore.edit { it[Keys.SELECTED_MEDIA_FOLDERS] = folders }
     }
 
     suspend fun setNeonTheme(preset: NeonThemePreset) {

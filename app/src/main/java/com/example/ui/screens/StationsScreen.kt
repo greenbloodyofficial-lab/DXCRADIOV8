@@ -116,16 +116,12 @@ import com.example.ui.components.StationArtwork
 import com.example.ui.components.bouncePressScale
 import com.example.ui.components.gridItemFluidMotion
 import com.example.ui.components.layoutModeIcon
-import com.example.ui.theme.GlassBaseLow
-import com.example.ui.theme.GlassRimSoft
 import com.example.ui.theme.JetBrainsMonoFamily
 import com.example.ui.theme.LiveRed
 import com.example.ui.theme.LocalAppStrings
+import com.example.ui.theme.LocalGlassColors
 import com.example.ui.theme.LocalNeonPalette
 import com.example.ui.theme.SuccessGreen
-import com.example.ui.theme.TextMuted
-import com.example.ui.theme.TextPrimary
-import com.example.ui.theme.TextSecondary
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.map
 
@@ -159,6 +155,7 @@ fun StationsScreen(
     modifier: Modifier = Modifier
 ) {
     val neon = LocalNeonPalette.current
+    val glass = LocalGlassColors.current
     val strings = LocalAppStrings.current
     val context = LocalContext.current
     val activeStation = uiState.playback.activeStation
@@ -323,12 +320,12 @@ fun StationsScreen(
                                 Text(
                                     text = "DXCRADIO",
                                     style = MaterialTheme.typography.titleLarge,
-                                    color = TextPrimary,
+                                    color = glass.textPrimary,
                                     fontWeight = FontWeight.Bold
                                 )
                                 Text(
                                     text = "${uiState.filteredStations.size} ${strings.subtitleHeader}",
-                                    color = TextMuted,
+                                    color = glass.textMuted,
                                     fontFamily = JetBrainsMonoFamily,
                                     fontSize = 10.sp,
                                     maxLines = 1
@@ -348,7 +345,7 @@ fun StationsScreen(
                                 Icon(
                                     imageVector = Icons.Default.Search,
                                     contentDescription = "Search Channels",
-                                    tint = if (showSearchBar || uiState.searchQuery.isNotEmpty()) neon.primary else TextPrimary,
+                                    tint = if (showSearchBar || uiState.searchQuery.isNotEmpty()) neon.primary else glass.textPrimary,
                                     modifier = Modifier.size(20.dp)
                                 )
                             }
@@ -363,7 +360,7 @@ fun StationsScreen(
                                 Icon(
                                     imageVector = Icons.Default.SwapVert,
                                     contentDescription = "Reorder & Edit Artwork",
-                                    tint = if (reorderMode) neon.secondary else TextPrimary,
+                                    tint = if (reorderMode) neon.secondary else glass.textPrimary,
                                     modifier = Modifier.size(20.dp)
                                 )
                             }
@@ -416,7 +413,7 @@ fun StationsScreen(
                                 Icon(
                                     imageVector = Icons.Default.Add,
                                     contentDescription = "Add Custom URL",
-                                    tint = TextPrimary,
+                                    tint = glass.textPrimary,
                                     modifier = Modifier.size(21.dp)
                                 )
                             }
@@ -449,7 +446,7 @@ fun StationsScreen(
                                 ) {
                                     Text(
                                         text = strings.done,
-                                        color = Color.Black,
+                                        color = glass.onAccent,
                                         fontSize = 11.sp,
                                         fontWeight = FontWeight.Bold,
                                         modifier = Modifier.padding(horizontal = 12.dp, vertical = 4.dp)
@@ -467,7 +464,7 @@ fun StationsScreen(
                             value = uiState.searchQuery,
                             onValueChange = onSearchChange,
                             placeholder = {
-                                Text(strings.searchPlaceholder, color = TextMuted, fontSize = 13.sp)
+                                Text(strings.searchPlaceholder, color = glass.textMuted, fontSize = 13.sp)
                             },
                             leadingIcon = {
                                 Icon(Icons.Default.Search, contentDescription = null, tint = neon.primary)
@@ -477,18 +474,18 @@ fun StationsScreen(
                                     onSearchChange("")
                                     showSearchBar = false
                                 }) {
-                                    Icon(Icons.Default.Clear, contentDescription = "Clear Search", tint = TextSecondary)
+                                    Icon(Icons.Default.Clear, contentDescription = "Clear Search", tint = glass.textSecondary)
                                 }
                             },
                             singleLine = true,
                             shape = RoundedCornerShape(20.dp),
                             colors = OutlinedTextFieldDefaults.colors(
-                                focusedContainerColor = GlassBaseLow,
-                                unfocusedContainerColor = GlassBaseLow,
+                                focusedContainerColor = glass.chipContainer,
+                                unfocusedContainerColor = glass.chipContainer,
                                 focusedBorderColor = neon.primary,
-                                unfocusedBorderColor = GlassRimSoft,
-                                focusedTextColor = TextPrimary,
-                                unfocusedTextColor = TextPrimary,
+                                unfocusedBorderColor = glass.rimSoft,
+                                focusedTextColor = glass.textPrimary,
+                                unfocusedTextColor = glass.textPrimary,
                                 cursorColor = neon.primary
                             ),
                             modifier = Modifier
@@ -530,7 +527,7 @@ fun StationsScreen(
                                             Spacer(modifier = Modifier.width(6.dp))
                                             Text(
                                                 text = activeStation.frequency,
-                                                color = TextSecondary,
+                                                color = glass.textSecondary,
                                                 fontFamily = JetBrainsMonoFamily,
                                                 fontSize = 10.sp,
                                                 maxLines = 1,
@@ -541,7 +538,7 @@ fun StationsScreen(
                                         Spacer(modifier = Modifier.height(3.dp))
                                         Text(
                                             text = activeStation.nameSinhala,
-                                            color = TextPrimary,
+                                            color = glass.textPrimary,
                                             fontSize = 16.sp,
                                             fontWeight = FontWeight.SemiBold,
                                             maxLines = 1,
@@ -569,7 +566,7 @@ fun StationsScreen(
                                         Icon(
                                             imageVector = if (uiState.playback.isRecording) Icons.Default.Stop else Icons.Default.RadioButtonChecked,
                                             contentDescription = "Record Stream",
-                                            tint = if (uiState.playback.isRecording) LiveRed else TextPrimary,
+                                            tint = if (uiState.playback.isRecording) LiveRed else glass.textPrimary,
                                             modifier = Modifier.size(22.dp)
                                         )
                                     }
@@ -589,14 +586,14 @@ fun StationsScreen(
                                             if (isBuffering) {
                                                 CircularProgressIndicator(
                                                     modifier = Modifier.size(20.dp),
-                                                    color = Color.Black,
+                                                    color = glass.onAccent,
                                                     strokeWidth = 2.5.dp
                                                 )
                                             } else {
                                                 Icon(
                                                     imageVector = if (isPlaying) Icons.Default.Pause else Icons.Default.PlayArrow,
                                                     contentDescription = if (isPlaying) "Pause" else "Play",
-                                                    tint = Color.Black,
+                                                    tint = glass.onAccent,
                                                     modifier = Modifier.size(26.dp)
                                                 )
                                             }
@@ -765,15 +762,15 @@ fun StationsScreen(
                                     )
                                 },
                                 colors = FilterChipDefaults.filterChipColors(
-                                    containerColor = GlassBaseLow,
-                                    labelColor = TextSecondary,
-                                    selectedContainerColor = neon.primary.copy(alpha = 0.24f),
-                                    selectedLabelColor = TextPrimary
+                                    containerColor = glass.chipContainer,
+                                    labelColor = glass.textSecondary,
+                                    selectedContainerColor = neon.primary.copy(alpha = if (glass.isAmoled) 0.16f else 0.24f),
+                                    selectedLabelColor = glass.textPrimary
                                 ),
                                 border = FilterChipDefaults.filterChipBorder(
                                     enabled = true,
                                     selected = selected,
-                                    borderColor = GlassRimSoft,
+                                    borderColor = glass.rimSoft,
                                     selectedBorderColor = neon.primary
                                 ),
                                 shape = CircleShape,
@@ -801,9 +798,9 @@ fun StationsScreen(
                             ) {
                                 Icon(Icons.Default.Radio, contentDescription = null, tint = neon.primary, modifier = Modifier.size(36.dp))
                                 Spacer(modifier = Modifier.height(8.dp))
-                                Text(strings.emptyTitle, color = TextPrimary, fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
+                                Text(strings.emptyTitle, color = glass.textPrimary, fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
                                 if (strings.emptySubtitle.isNotBlank()) {
-                                    Text(strings.emptySubtitle, color = TextSecondary, fontSize = 12.sp)
+                                    Text(strings.emptySubtitle, color = glass.textSecondary, fontSize = 12.sp)
                                 }
                             }
                         }
@@ -933,7 +930,7 @@ fun StationsScreen(
                         Spacer(modifier = Modifier.width(4.dp))
                         Text(
                             text = strings.top,
-                            color = TextPrimary,
+                            color = glass.textPrimary,
                             fontSize = 12.sp,
                             fontWeight = FontWeight.Bold
                         )
@@ -960,7 +957,7 @@ private fun QuickActionPill(
     onClick: () -> Unit,
     tag: String? = null
 ) {
-    val interactionSource = remember { MutableInteractionSource() }
+    val glass = LocalGlassColors.current
     LiquidGlassSurface(
         shape = CircleShape,
         onClick = onClick,
@@ -973,7 +970,7 @@ private fun QuickActionPill(
         ) {
             Icon(icon, contentDescription = label, tint = accent, modifier = Modifier.size(16.dp))
             Spacer(modifier = Modifier.width(6.dp))
-            Text(label, color = TextPrimary, fontSize = 12.sp, fontWeight = FontWeight.SemiBold, maxLines = 1)
+            Text(label, color = glass.textPrimary, fontSize = 12.sp, fontWeight = FontWeight.SemiBold, maxLines = 1)
         }
     }
 }

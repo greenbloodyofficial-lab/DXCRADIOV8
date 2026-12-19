@@ -28,6 +28,24 @@ enum class AppLanguage(val code: String, val displayLabel: String) {
     SINHALA("SI", "සිංහල")
 }
 
+enum class AppThemeMode(
+    val titleEn: String,
+    val titleSi: String,
+    val subtitleEn: String,
+    val subtitleSi: String
+) {
+    SYSTEM("System", "System", "Follow device theme", "Phone තේමාව අනුව"),
+    LIGHT("Light", "Light", "Clean bright white", "සුදු පැහැති design"),
+    DARK("Dark", "Dark", "Default dark glass", "සාමාන්‍ය dark තේමාව"),
+    AMOLED("Full AMOLED", "Full AMOLED", "Pure black • white stroke", "කළු + සුදු stroke පමණි")
+}
+
+data class MediaFolderInfo(
+    val bucketPath: String,
+    val displayName: String,
+    val trackCount: Int
+)
+
 enum class NeonThemePreset(
     val title: String,
     val subtitle: String,

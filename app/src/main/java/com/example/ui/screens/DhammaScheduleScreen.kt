@@ -49,10 +49,8 @@ import com.example.ui.components.LiquidGlassSectionHeader
 import com.example.ui.components.LiquidGlassSurface
 import com.example.ui.theme.JetBrainsMonoFamily
 import com.example.ui.theme.LiveRed
+import com.example.ui.theme.LocalGlassColors
 import com.example.ui.theme.LocalNeonPalette
-import com.example.ui.theme.TextMuted
-import com.example.ui.theme.TextPrimary
-import com.example.ui.theme.TextSecondary
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
@@ -69,6 +67,7 @@ fun DhammaScheduleScreen(
     modifier: Modifier = Modifier
 ) {
     val neon = LocalNeonPalette.current
+    val glass = LocalGlassColors.current
     val nextPoyaPair = remember { findNextPoyaDay(DhammaScheduleData.poyaDays) }
 
     LazyColumn(
@@ -94,7 +93,7 @@ fun DhammaScheduleScreen(
                         Icon(
                             imageVector = Icons.AutoMirrored.Filled.ArrowBack,
                             contentDescription = "Back",
-                            tint = TextPrimary,
+                            tint = glass.textPrimary,
                             modifier = Modifier.size(22.dp)
                         )
                     }
@@ -103,7 +102,7 @@ fun DhammaScheduleScreen(
                 Text(
                     text = "Poya & Dhamma",
                     style = MaterialTheme.typography.headlineMedium,
-                    color = TextPrimary,
+                    color = glass.textPrimary,
                     fontWeight = FontWeight.Bold,
                     modifier = Modifier.weight(1f)
                 )
@@ -152,13 +151,13 @@ fun DhammaScheduleScreen(
                             )
                             Text(
                                 text = nextPoya.name,
-                                color = TextPrimary,
+                                color = glass.textPrimary,
                                 fontSize = 16.sp,
                                 fontWeight = FontWeight.Bold
                             )
                             Text(
                                 text = "${nextPoya.displayDate} • ${nextPoya.description}",
-                                color = TextSecondary,
+                                color = glass.textSecondary,
                                 fontSize = 11.sp
                             )
                         }
@@ -189,7 +188,7 @@ fun DhammaScheduleScreen(
                             )
                             Spacer(modifier = Modifier.width(8.dp))
                             Column {
-                                Text(slot.title, color = TextPrimary, fontSize = 14.sp, fontWeight = FontWeight.Bold)
+                                Text(slot.title, color = glass.textPrimary, fontSize = 14.sp, fontWeight = FontWeight.Bold)
                                 Text(
                                     text = "${slot.stationName} • ${slot.durationMinutes} min",
                                     color = neon.primary,
@@ -216,7 +215,7 @@ fun DhammaScheduleScreen(
                     }
 
                     Spacer(modifier = Modifier.height(6.dp))
-                    Text(slot.description, color = TextSecondary, fontSize = 11.sp)
+                    Text(slot.description, color = glass.textSecondary, fontSize = 11.sp)
                     Spacer(modifier = Modifier.height(10.dp))
 
                     Row(
@@ -226,7 +225,7 @@ fun DhammaScheduleScreen(
                         Button(
                             onClick = { onPlayStationById(slot.stationId) },
                             shape = CircleShape,
-                            colors = ButtonDefaults.buttonColors(containerColor = neon.primary, contentColor = Color.Black),
+                            colors = ButtonDefaults.buttonColors(containerColor = neon.primary, contentColor = glass.onAccent),
                             modifier = Modifier.weight(1f)
                         ) {
                             Icon(Icons.Default.PlayArrow, contentDescription = null, modifier = Modifier.size(16.dp))
@@ -242,7 +241,7 @@ fun DhammaScheduleScreen(
                         ) {
                             Icon(Icons.Default.AddAlarm, contentDescription = null, tint = neon.secondary, modifier = Modifier.size(15.dp))
                             Spacer(modifier = Modifier.width(4.dp))
-                            Text("Alarm", color = TextPrimary, fontSize = 11.sp)
+                            Text("Alarm", color = glass.textPrimary, fontSize = 11.sp)
                         }
 
                         OutlinedButton(
@@ -253,7 +252,7 @@ fun DhammaScheduleScreen(
                         ) {
                             Icon(Icons.Default.RadioButtonChecked, contentDescription = null, tint = LiveRed, modifier = Modifier.size(15.dp))
                             Spacer(modifier = Modifier.width(4.dp))
-                            Text("Auto-Rec", color = TextPrimary, fontSize = 11.sp)
+                            Text("Auto-Rec", color = glass.textPrimary, fontSize = 11.sp)
                         }
                     }
                 }
@@ -282,12 +281,12 @@ fun DhammaScheduleScreen(
                     )
                     Spacer(modifier = Modifier.width(12.dp))
                     Column(modifier = Modifier.weight(1f)) {
-                        Text(poya.name, color = TextPrimary, fontSize = 13.sp, fontWeight = FontWeight.Bold)
-                        Text(poya.description, color = TextSecondary, fontSize = 11.sp)
+                        Text(poya.name, color = glass.textPrimary, fontSize = 13.sp, fontWeight = FontWeight.Bold)
+                        Text(poya.description, color = glass.textSecondary, fontSize = 11.sp)
                     }
                     Text(
                         text = poya.displayDate,
-                        color = if (isNext) Color(0xFFFFD60A) else TextMuted,
+                        color = if (isNext) Color(0xFFFFD60A) else glass.textMuted,
                         fontFamily = JetBrainsMonoFamily,
                         fontSize = 10.sp,
                         fontWeight = FontWeight.SemiBold

@@ -93,7 +93,7 @@ abstract class HelaWaveDatabase : RoomDatabase() {
                 subtitleSinhala = "Sri Sambodhi Dhamma",
                 frequency = "101.3 FM",
                 categoryName = StationCategory.BUDDHIST.name,
-                streamUrl = "https://uk14freenew.listen2myradio.com/live.mp3?typeportmount=s1_20718_stream_305194565",
+                streamUrl = "https://uk14freenew.listen2myradio.com/live.mp3?typeportmount=s1_20718_stream_903732447",
                 fallbackUrl = null,
                 bitrateKbps = 128,
                 codec = "MP3",

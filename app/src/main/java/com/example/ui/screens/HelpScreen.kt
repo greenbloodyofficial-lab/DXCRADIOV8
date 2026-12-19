@@ -36,8 +36,10 @@ import androidx.compose.material.icons.filled.Lock
 import androidx.compose.material.icons.filled.Radio
 import androidx.compose.material.icons.filled.RadioButtonChecked
 import androidx.compose.material.icons.filled.Refresh
+import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.SwapVert
 import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -56,9 +58,8 @@ import androidx.compose.ui.unit.sp
 import com.example.data.model.AppLanguage
 import com.example.ui.components.LiquidGlassSurface
 import com.example.ui.components.scrollItemFluidMotion
+import com.example.ui.theme.LocalGlassColors
 import com.example.ui.theme.LocalNeonPalette
-import com.example.ui.theme.TextPrimary
-import com.example.ui.theme.TextSecondary
 
 private data class HelpGuideItem(
     val id: String,
@@ -164,9 +165,12 @@ private val helpGuides = listOf(
 fun HelpScreen(
     language: AppLanguage,
     bottomContentPadding: Dp,
+    showBackButton: Boolean = false,
+    onBack: (() -> Unit)? = null,
     modifier: Modifier = Modifier
 ) {
     val neon = LocalNeonPalette.current
+    val glass = LocalGlassColors.current
     val isSinhala = language == AppLanguage.SINHALA
     val listState = rememberLazyListState()
     var expandedId by remember { mutableStateOf<String?>("listen") }
@@ -185,15 +189,29 @@ fun HelpScreen(
             .testTag("help_screen_list")
     ) {
         item(key = "help_header") {
-            Text(
-                text = if (isSinhala) "උදව්" else "Help",
-                style = MaterialTheme.typography.headlineMedium,
-                color = TextPrimary,
-                fontWeight = FontWeight.Bold,
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
                 modifier = Modifier
+                    .fillMaxWidth()
                     .padding(bottom = 4.dp)
                     .scrollItemFluidMotion(listState, 0)
-            )
+            ) {
+                if (showBackButton && onBack != null) {
+                    IconButton(onClick = onBack, modifier = Modifier.testTag("help_back_button")) {
+                        Icon(
+                            imageVector = Icons.AutoMirrored.Filled.ArrowBack,
+                            contentDescription = "Back",
+                            tint = glass.textPrimary
+                        )
+                    }
+                }
+                Text(
+                    text = if (isSinhala) "උදව්" else "Help",
+                    style = MaterialTheme.typography.headlineMedium,
+                    color = glass.textPrimary,
+                    fontWeight = FontWeight.Bold
+                )
+            }
         }
 
         itemsIndexed(helpGuides, key = { _, item -> item.id }) { index, item ->
@@ -221,13 +239,13 @@ fun HelpScreen(
                         Icon(
                             imageVector = item.icon,
                             contentDescription = null,
-                            tint = if (isExpanded) neon.primary else TextSecondary,
+                            tint = if (isExpanded) neon.primary else glass.textSecondary,
                             modifier = Modifier.size(20.dp)
                         )
                         Spacer(modifier = Modifier.width(12.dp))
                         Text(
                             text = if (isSinhala) item.titleSi else item.titleEn,
-                            color = TextPrimary,
+                            color = glass.textPrimary,
                             fontSize = 14.sp,
                             fontWeight = FontWeight.SemiBold,
                             modifier = Modifier.weight(1f)
@@ -235,7 +253,7 @@ fun HelpScreen(
                         Icon(
                             imageVector = if (isExpanded) Icons.Default.ExpandLess else Icons.Default.ExpandMore,
                             contentDescription = null,
-                            tint = TextSecondary,
+                            tint = glass.textSecondary,
                             modifier = Modifier.size(20.dp)
                         )
                     }
@@ -254,7 +272,7 @@ fun HelpScreen(
                             Spacer(modifier = Modifier.height(8.dp))
                             Text(
                                 text = if (isSinhala) item.bodySi else item.bodyEn,
-                                color = TextSecondary,
+                                color = glass.textSecondary,
                                 fontSize = 13.sp,
                                 lineHeight = 19.sp
                             )

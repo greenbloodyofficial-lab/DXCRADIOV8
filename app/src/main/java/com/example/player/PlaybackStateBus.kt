@@ -16,6 +16,7 @@ data class LivePlaybackSnapshot(
     val audioSessionId: Int = 0,
     val sleepTimerRemainingSec: Int? = null,
     val isRecording: Boolean = false,
+    val isRecordingPaused: Boolean = false,
     val recordingSeconds: Int = 0,
     val recordingStationName: String? = null,
     val sessionDataBytes: Long = 0L
@@ -45,7 +46,8 @@ object PlaybackStateBus {
             old.activeStation?.isFavorite != updated.activeStation?.isFavorite ||
             old.status != updated.status ||
             old.icyMetadata != updated.icyMetadata ||
-            old.isRecording != updated.isRecording
+            old.isRecording != updated.isRecording ||
+            old.isRecordingPaused != updated.isRecordingPaused
         ) {
             onWidgetUpdateRequested?.invoke()
         }
